@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 76" width="360" height="76" fill="none">
+  <!--
+    SabiOS Full Logo — Icon + Wordmark
+    Single <text> with <tspan> for color switch — SabiOS as one continuous word.
+    Font: Outfit 900 — load in page or convert text to outlines in Figma.
+  -->
+  <defs>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@900&amp;display=swap');
+    </style>
+  </defs>
+
+  <!-- ── TILE ICON ── -->
+  <rect x="0" y="6" width="64" height="64" rx="15" fill="#F7F3EC" stroke="#E8E0D4" stroke-width="1"/>
+  <!-- Top-left: Terracotta -->
+  <rect x="9"  y="15" width="21" height="21" rx="5" fill="#C4572A"/>
+  <!-- Top-right: Santorini Blue -->
+  <rect x="34" y="15" width="21" height="21" rx="5" fill="#3D7AB5"/>
+  <!-- Bottom-left: Stone -->
+  <rect x="9"  y="40" width="21" height="21" rx="5" fill="#C8BDB0"/>
+  <!-- Bottom-right: Faded Terracotta -->
+  <rect x="34" y="40" width="21" height="21" rx="5" fill="#C4572A" opacity="0.28"/>
+
+  <!-- ── WORDMARK — one text, tspan color switch, no gap ── -->
+  <text
+    x="80"
+    y="58"
+    font-family="'Outfit', 'Helvetica Neue', Arial, sans-serif"
+    font-weight="900"
+    font-size="54"
+    letter-spacing="-2"
+  ><tspan fill="#C4572A">Sabi</tspan><tspan fill="#3D7AB5">OS</tspan></text>
+</svg>

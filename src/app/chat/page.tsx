@@ -1,0 +1,178 @@
+'use client'
+import { useState, useRef, useEffect } from 'react'
+import { useChat, type UIMessage } from '@ai-sdk/react'
+import { TextStreamChatTransport } from 'ai'
+import { createClient } from '@/utils/supabase/client'
+import { PhoneFrame } from '@/components/layout/PhoneFrame'
+import { StatusBar } from '@/components/layout/StatusBar'
+import { TabBar } from '@/components/layout/TabBar'
+import { InputBar } from '@/components/layout/InputBar'
+import { SabiBubble } from '@/components/chat/SabiBubble'
+import { UserBubble } from '@/components/chat/UserBubble'
+import { TypingIndicator } from '@/components/chat/TypingIndicator'
+
+// UI Modals / Cards
+import { TaskCard } from '@/components/cards/TaskCard'
+import { DaySummary } from '@/components/cards/DaySummary'
+import { ModalSheet } from '@/components/modals/ModalSheet'
+import { SingleChoice } from '@/components/modals/SingleChoice'
+
+/** Extract plain text from a UIMessage's parts array */
+function getMessageText(m: UIMessage): string {
+  return m.parts
+    .filter((p): p is { type: 'text'; text: string } => p.type === 'text')
+    .map(p => p.text)
+    .join('')
+}
+
+export default function ChatPage() {
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const supabase = createClient()
+  const [user, setUser] = useState<any>(null)
+  
+  const [activeComponent, setActiveComponent] = useState<any>(null)
+  const [componentsHistory, setComponentsHistory] = useState<Record<string, any>>({})
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => setUser(data?.user))
+  }, [])
+
+  const { messages, sendMessage, status } = useChat({
+    transport: new TextStreamChatTransport({ api: '/api/chat', body: { mode: 'freeform', conversationId: 'today-conversation' } }),
+    onFinish: async ({ message, messages: allMessages }) => {
+      const text = getMessageText(message)
+      console.log('1. [Stream Finished]:', text)
+      
+      if (!user) return
+
+      const lastUser = allMessages.filter((m: UIMessage) => m.role === 'user').pop()
+      const lastUserText = lastUser ? getMessageText(lastUser) : ''
+
+      try {
+        console.log('2. [Running Hallucination Check]...')
+        const valRes = await fetch('/api/validate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            response: text,
+            conversationHistory: allMessages.map((m: UIMessage) => ({ role: m.role, content: getMessageText(m) }))
+          })
+        })
+        const validation = await valRes.json()
+        if (!validation.valid) {
+          console.warn('⚠️ [HALLUCINATION FLAGS]:', validation.flags)
+        } else {
+          console.log('2. [Validation Passed] ✓')
+        }
+
+        console.log('3. [Firing Component Engine]...')
+        const res = await fetch('/api/component', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: lastUserText,
+            sabiResponse: text,
+            extraction: {},
+            userId: user.id
+          })
+        })
+        
+        const data = await res.json()
+        console.log('4. [Component Engine Result]:', data)
+
+        if (data?.component?.render_component && data.component.component_type) {
+          console.log(`5. [Rendering Widget]: ${data.component.component_type}`)
+          setActiveComponent(data.component)
+          setComponentsHistory(prev => ({ ...prev, [message.id]: data.component }))
+        } else {
+          console.log('5. [No Widget Required]')
+        }
+      } catch (err) {
+        console.error("Component Engine Failed:", err)
+      }
+    }
+  })
+
+  const isStreaming = status === 'streaming' || status === 'submitted'
+
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
+    }
+  }, [messages, isStreaming, activeComponent])
+
+  const handleComponentResponse = (responseString: string) => {
+    console.log(`6. [User Handled Widget]: "${responseString}"`)
+    setActiveComponent(null)
+    sendMessage({ text: responseString })
+  }
+
+  const isInlineComponent = (type: string) => ['task_drop', 'reminder_confirm'].includes(type)
+  const isModalComponent = (type: string) => ['choice_card', 'focus_block', 'upgrade_card'].includes(type)
+
+  return (
+    <PhoneFrame>
+      <div style={{ display: 'flex', flexDirection: 'column', height: '100dvh' }}>
+        <StatusBar />
+        
+        <div ref={scrollRef} style={{ flex: 1, padding: '18px 20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {messages.length === 0 && (
+            <div style={{ opacity: 0.5, textAlign: 'center', marginTop: 40, fontFamily: 'Outfit' }}>
+              Say something to SabiOS to start your day.
+            </div>
+          )}
+
+          {messages.map((m: UIMessage) => {
+            const text = getMessageText(m)
+            if (m.role === 'user') return <UserBubble key={m.id} text={text} />
+            
+            const historyWidget = componentsHistory[m.id]
+            
+            return (
+              <div key={m.id} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {text && <SabiBubble text={text} />}
+                
+                {historyWidget && isInlineComponent(historyWidget.component_type) && (
+                  <TaskCard 
+                    title={historyWidget.component_data?.title || 'Action Item'}
+                    subtitle={historyWidget.component_data?.subtitle || ''}
+                    pillLabel={historyWidget.component_data?.action_label || 'Handle it'}
+                    delay={0.1}
+                  />
+                )}
+              </div>
+            )
+          })}
+          {isStreaming && <TypingIndicator />}
+        </div>
+
+        {/* Dynamic Modals */}
+        <ModalSheet open={!!(activeComponent && isModalComponent(activeComponent.component_type))}>
+          {activeComponent?.component_type === 'choice_card' && (
+            <SingleChoice 
+              title={activeComponent.component_data?.title || 'Decision'}
+              options={activeComponent.component_data?.options || ['Yes', 'No']}
+              onSelect={handleComponentResponse}
+            />
+          )}
+          {activeComponent?.component_type === 'focus_block' && (
+            <SingleChoice 
+              title="Start Focus Block?"
+              options={[`${activeComponent.component_data?.duration_minutes || 25} Minutes`, 'Cancel']}
+              onSelect={(opt: string) => {
+                if (opt === 'Cancel') handleComponentResponse("Nevermind, I won't focus right now.")
+                else window.location.href = `/focus?task=${encodeURIComponent(activeComponent.component_data?.task_text || '')}&duration=${activeComponent.component_data?.duration_minutes || 25}`
+              }}
+            />
+          )}
+        </ModalSheet>
+
+        <InputBar onSend={(text: string) => {
+          console.log(`0. [User Types]: ${text}`)
+          sendMessage({ text })
+        }} disabled={isStreaming || !!activeComponent} />
+        <TabBar />
+      </div>
+    </PhoneFrame>
+  )
+}

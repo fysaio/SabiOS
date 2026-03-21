@@ -1,0 +1,9 @@
+'use client'
+
+export function FocusPrompt() {
+  return (
+    <div style={{ background: 'var(--sf)', padding: 16, borderRadius: 20, border: '1px solid var(--bd)' }}>
+      <p style={{ fontSize: 14, fontWeight: 600 }}>Focus Prompt</p>
+    </div>
+  )
+}

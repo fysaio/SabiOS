@@ -1,0 +1,100 @@
+import { NextResponse } from 'next/server'
+import { createClient } from '@/utils/supabase/server'
+import { cookies } from 'next/headers'
+import { chatStream } from '@/lib/gemini/conversation'
+import { getConversationPrompt } from '@/lib/prompts/conversation'
+import { buildMemoryPackage } from '@/lib/memory/assembler'
+import { getTodayEvents } from '@/lib/calendar/google'
+import { persistMessage, getPendingFacts } from '@/lib/supabase/queries'
+
+export async function POST(req: Request) {
+  try {
+    const cookieStore = await cookies()
+    const supabase = createClient(cookieStore)
+
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+    const { messages, conversationId, mode = 'freeform' } = await req.json()
+    const lastUserMessage = messages[messages.length - 1]?.content || ''
+
+    // --- PERSIST user message ---
+    persistMessage(user.id, 'user', lastUserMessage).catch(err =>
+      console.error('[CHAT] Failed to persist user message:', err)
+    )
+
+    // 1. Build Memory Package, Calendar Events, and Pending Facts in parallel
+    const [memory, calendarEvents, pendingFacts] = await Promise.all([
+      buildMemoryPackage(user.id),
+      getTodayEvents(),
+      getPendingFacts(user.id)
+    ])
+
+    // 2. Generate the strict System Context Prompt
+    const context = getConversationPrompt({
+      user_name: memory.user.name,
+      memory_package: JSON.stringify(memory),
+      working_memory: JSON.stringify(memory.working),
+      pending_facts: JSON.stringify(pendingFacts),
+      current_datetime: new Date().toISOString(),
+      calendar_context: JSON.stringify(calendarEvents),
+      mode: mode,
+      conversation_history: JSON.stringify(messages.slice(0, -1))
+    })
+
+    // 3. Fire background extraction (no await — fire and forget)
+    const protocol = process.env.NODE_ENV === 'development' ? 'http' : 'https'
+    const host = req.headers.get('host') || 'localhost:3000'
+    const appUrl = `${protocol}://${host}`
+
+    console.log('[CHAT] 1. Firing background extraction...')
+    fetch(`${appUrl}/api/extract`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: lastUserMessage,
+        userId: user.id,
+        conversationId,
+        messageId: 'temp-' + Date.now()
+      })
+    }).catch(err => console.error('[CHAT] Background extraction failed:', err))
+
+    // 4. Stream the response and persist the assistant message on completion
+    const result = await chatStream(context, messages)
+
+    // We need to intercept the stream to persist the full response
+    // Clone the response so we can read it for persistence AND return it
+    const [streamForClient, streamForPersistence] = result.body!.tee()
+
+    // Persist the full response in background
+    ;(async () => {
+      try {
+        const reader = streamForPersistence.getReader()
+        const decoder = new TextDecoder()
+        let fullText = ''
+        
+        while (true) {
+          const { done, value } = await reader.read()
+          if (done) break
+          fullText += decoder.decode(value, { stream: true })
+        }
+        
+        if (fullText.trim()) {
+          await persistMessage(user.id, 'assistant', fullText.trim())
+          console.log('[CHAT] 2. Persisted assistant message')
+        }
+      } catch (err) {
+        console.error('[CHAT] Failed to persist assistant message:', err)
+      }
+    })()
+
+    // Return the other branch of the stream to the client
+    return new Response(streamForClient, {
+      headers: result.headers
+    })
+
+  } catch (error: any) {
+    console.error('[CHAT] Streaming error:', error)
+    return NextResponse.json({ error: error.message }, { status: 500 })
+  }
+}

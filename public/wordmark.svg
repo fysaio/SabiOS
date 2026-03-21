@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 68" width="240" height="68" fill="none">
+  <!--
+    SabiOS Wordmark — Fixed
+    Single <text> with <tspan> for color switch.
+    No separate x positions. No gap. One word.
+    Font: Outfit 900 — load in page or convert text to outlines in Figma.
+  -->
+  <defs>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@900&amp;display=swap');
+    </style>
+  </defs>
+
+  <text
+    x="0"
+    y="52"
+    font-family="'Outfit', 'Helvetica Neue', Arial, sans-serif"
+    font-weight="900"
+    font-size="56"
+    letter-spacing="-2"
+  ><tspan fill="#C4572A">Sabi</tspan><tspan fill="#3D7AB5">OS</tspan></text>
+</svg>

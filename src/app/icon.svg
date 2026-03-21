@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" fill="none">
+  <!-- Background -->
+  <rect width="96" height="96" rx="22" fill="#F7F3EC"/>
+
+  <!-- Top-left tile: Terracotta -->
+  <rect x="12" y="12" width="30" height="30" rx="7" fill="#C4572A"/>
+
+  <!-- Top-right tile: Santorini Blue -->
+  <rect x="54" y="12" width="30" height="30" rx="7" fill="#3D7AB5"/>
+
+  <!-- Bottom-left tile: Stone -->
+  <rect x="12" y="54" width="30" height="30" rx="7" fill="#C8BDB0"/>
+
+  <!-- Bottom-right tile: Faded Terracotta -->
+  <rect x="54" y="54" width="30" height="30" rx="7" fill="#C4572A" opacity="0.28"/>
+</svg>

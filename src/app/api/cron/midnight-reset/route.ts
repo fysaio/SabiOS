@@ -1,0 +1,80 @@
+import { NextResponse } from 'next/server'
+import { createClient } from '@supabase/supabase-js'
+
+// This cron runs at midnight every day via Vercel Cron
+// It uses the service role key since there's no user session
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY!
+)
+
+export async function GET(req: Request) {
+  try {
+    // Verify cron secret in production
+    const authHeader = req.headers.get('authorization')
+    if (process.env.CRON_SECRET && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    const today = new Date().toISOString().split('T')[0]
+
+    // 1. Mark all active conversations as 'wrapped' for users who didn't do an evening wrap
+    const { data: activeConvos } = await supabase
+      .from('conversations')
+      .select('id, user_id')
+      .eq('date', today)
+      .eq('wrap_completed', false)
+
+    if (activeConvos && activeConvos.length > 0) {
+      const ids = activeConvos.map(c => c.id)
+      await supabase
+        .from('conversations')
+        .update({ wrap_completed: true })
+        .in('id', ids)
+      
+      console.log(`[CRON midnight-reset] Marked ${ids.length} unwrapped conversations as wrapped`)
+    }
+
+    // 2. Create a new conversation row for each active user for the new date
+    const { data: activeUsers } = await supabase
+      .from('users')
+      .select('id')
+
+    if (activeUsers) {
+      const tomorrow = new Date()
+      tomorrow.setDate(tomorrow.getDate() + 1)
+      const tomorrowStr = tomorrow.toISOString().split('T')[0]
+
+      const newConvos = activeUsers.map(u => ({
+        user_id: u.id,
+        date: tomorrowStr,
+        wrap_completed: false
+      }))
+
+      const { error: insertError } = await supabase
+        .from('conversations')
+        .insert(newConvos)
+
+      if (insertError) console.error('[CRON midnight-reset] Insert error:', insertError)
+      else console.log(`[CRON midnight-reset] Created ${newConvos.length} new conversation rows for ${tomorrowStr}`)
+    }
+
+    // 3. Reset focus_sessions_today to 0 on the users table
+    const { error: resetError } = await supabase
+      .from('users')
+      .update({ focus_sessions_today: 0 })
+      .gte('focus_sessions_today', 1)
+
+    if (resetError) console.error('[CRON midnight-reset] Reset error:', resetError)
+    else console.log('[CRON midnight-reset] Reset focus_sessions_today for all users')
+
+    return NextResponse.json({ 
+      success: true, 
+      wrapped: activeConvos?.length || 0,
+      newConversations: activeUsers?.length || 0 
+    })
+  } catch (error: any) {
+    console.error('[CRON midnight-reset] Fatal error:', error)
+    return NextResponse.json({ error: error.message }, { status: 500 })
+  }
+}
