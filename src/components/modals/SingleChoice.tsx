@@ -11,7 +11,6 @@ interface SingleChoiceProps {
 }
 
 export function SingleChoice({
-  title,
   options,
   onSelect,
   showFreeText = true,

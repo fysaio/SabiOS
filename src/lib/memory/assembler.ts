@@ -70,7 +70,7 @@ export async function buildMemoryPackage(userId: string): Promise<MemoryPackage>
       importance: m.importance,
     })),
     plan: {
-      tier: (user?.plan as any) || 'free',
+      tier: (user?.plan as 'free' | 'pro') || 'free',
       people_used: (people || []).length,
       people_limit: user?.people_limit || 5,
       habits_used: (working?.active_habits || []).length,

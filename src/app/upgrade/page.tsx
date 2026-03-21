@@ -2,23 +2,25 @@
 import { motion } from 'framer-motion'
 import { PhoneFrame } from '@/components/layout/PhoneFrame'
 import { useRouter } from 'next/navigation'
-// @ts-ignore
-import PaystackPop from '@paystack/inline-js'
+
 import { createClient } from '@/utils/supabase/client'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 
 export default function UpgradePage() {
   const router = useRouter()
-  const [user, setUser] = useState<any>(null)
+  const [user, setUser] = useState<{ id: string; email?: string | null } | null>(null)
   const supabase = createClient()
+  const authRef = useRef(supabase.auth)
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setUser(data.user))
+    authRef.current.getUser().then(({ data }) => setUser(data.user ? { id: data.user.id, email: data.user.email } : null))
   }, [])
 
-  const handleUpgrade = () => {
+  const handleUpgrade = async () => {
     if (!user) return alert('Please wait, loading user profile...')
 
+    // @ts-expect-error -- no type declarations for @paystack/inline-js
+    const PaystackPop = (await import('@paystack/inline-js')).default
     const paystack = new PaystackPop()
     paystack.newTransaction({
       key: process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY || '',
@@ -64,7 +66,7 @@ export default function UpgradePage() {
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.1 }}
           style={{ fontSize: 16, color: 'var(--mid)', lineHeight: 1.6, marginBottom: 40 }}
         >
-          You've hit the limits of the free tier. Upgrade to Pro to unlock unlimited memory depth and persistent habits.
+          You&apos;ve hit the limits of the free tier. Upgrade to Pro to unlock unlimited memory depth and persistent habits.
         </motion.p>
 
         <motion.div 

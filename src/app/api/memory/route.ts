@@ -14,8 +14,8 @@ export async function GET() {
     // Use our highly optimized parallel query assembler
     const memory = await buildMemoryPackage(user.id)
     return NextResponse.json(memory)
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Memory Fetch Error:", error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: error instanceof Error ? error.message : 'Unknown error' }, { status: 500 })
   }
 }

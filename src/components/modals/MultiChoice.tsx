@@ -20,7 +20,8 @@ export function MultiChoice({
   const toggle = (opt: string) =>
     setSel(prev => {
       const next = new Set(prev)
-      next.has(opt) ? next.delete(opt) : next.add(opt)
+      if (next.has(opt)) next.delete(opt)
+      else next.add(opt)
       return next
     })
 
@@ -103,7 +104,7 @@ export function MultiChoice({
         }}
         transition={{ duration: 0.2 }}
         disabled={!ready}
-        onClick={() => onSubmit([...sel])}
+        onClick={() => onSubmit(Array.from(sel))}
         style={{
           width: '100%',
           color: 'white',

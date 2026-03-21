@@ -14,8 +14,8 @@ export async function GET() {
     const events = await getTodayEvents()
 
     return NextResponse.json({ events })
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[CALENDAR] Error:', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: error instanceof Error ? error.message : 'Unknown error' }, { status: 500 })
   }
 }

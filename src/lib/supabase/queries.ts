@@ -20,7 +20,7 @@ export async function persistMessage(
   role: 'user' | 'assistant',
   content: string,
   componentType?: string,
-  componentData?: any
+  componentData?: Record<string, unknown>
 ) {
   const supabase = getServiceClient()
 

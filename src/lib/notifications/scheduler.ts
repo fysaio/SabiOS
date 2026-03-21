@@ -32,11 +32,7 @@ export async function getScheduledNotification(userId: string): Promise<{
   // Midday: 12pm-2pm → nudge if no messages today
   if (hour >= 12 && hour <= 14) {
     const today = new Date().toISOString().split('T')[0]
-    const { count } = await supabase
-      .from('messages')
-      .select('id', { count: 'exact', head: true })
-      .eq('role', 'user')
-      // We need to join through conversations, but simplified:
+    // We need to join through conversations, but simplified:
     
     // Check if user has interacted today via conversations
     const { data: convo } = await supabase

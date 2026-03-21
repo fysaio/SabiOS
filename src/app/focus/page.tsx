@@ -2,9 +2,9 @@
 import { motion } from 'framer-motion'
 import { PhoneFrame } from '@/components/layout/PhoneFrame'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback, Suspense } from 'react'
 
-export default function FocusPage() {
+function FocusContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   
@@ -17,22 +17,21 @@ export default function FocusPage() {
   const [isCompleted, setIsCompleted] = useState(false)
 
   // Document active session for writing
-  const handleSessionEnd = async (status: 'completed' | 'broken') => {
+  const handleSessionEnd = useCallback(async (sessionStatus: 'completed' | 'broken') => {
     try {
       await fetch('/api/focus', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           duration_actual: Math.floor((durationSecs - timeLeft) / 60),
-          status,
-          // If we had actual task IDs, we'd pass them. Passing null to satisfy the schema MVP.
+          status: sessionStatus,
           task_id: null 
         })
       })
     } catch(e) { console.error('Failed to log focus:', e) }
     
     router.push('/chat')
-  }
+  }, [durationSecs, timeLeft, router])
 
   useEffect(() => {
     if (timeLeft <= 0) {
@@ -48,7 +47,7 @@ export default function FocusPage() {
     }, 1000)
     
     return () => clearInterval(timer)
-  }, [timeLeft, isCompleted])
+  }, [timeLeft, isCompleted, handleSessionEnd])
 
   const mins = Math.floor(timeLeft / 60)
   const secs = timeLeft % 60
@@ -116,5 +115,13 @@ export default function FocusPage() {
         </motion.button>
       </motion.div>
     </PhoneFrame>
+  )
+}
+
+export default function FocusPage() {
+  return (
+    <Suspense fallback={<div style={{ padding: 20, textAlign: 'center' }}>Loading timer...</div>}>
+      <FocusContent />
+    </Suspense>
   )
 }

@@ -15,7 +15,7 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY! 
 )
 
-export async function POST(req: Request) {
+export async function POST() {
   try {
     // 1. Fetch users who have active push subscriptions
     const { data: users, error } = await supabase
@@ -45,8 +45,8 @@ export async function POST(req: Request) {
     await Promise.all(promises)
 
     return NextResponse.json({ success: true, dispatched_count: users.length })
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Cron Error Dispatching Notifications:", err)
-    return NextResponse.json({ error: err.message }, { status: 500 })
+    return NextResponse.json({ error: err instanceof Error ? err.message : 'Unknown error' }, { status: 500 })
   }
 }

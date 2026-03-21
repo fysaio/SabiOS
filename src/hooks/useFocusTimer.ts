@@ -37,6 +37,7 @@ export function useFocusTimer({ durationMinutes, onComplete, onPause }: UseFocus
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isRunning, secondsLeft])
 
   const start = useCallback(() => setIsRunning(true), [])

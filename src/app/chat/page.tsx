@@ -13,7 +13,6 @@ import { TypingIndicator } from '@/components/chat/TypingIndicator'
 
 // UI Modals / Cards
 import { TaskCard } from '@/components/cards/TaskCard'
-import { DaySummary } from '@/components/cards/DaySummary'
 import { ModalSheet } from '@/components/modals/ModalSheet'
 import { SingleChoice } from '@/components/modals/SingleChoice'
 
@@ -28,13 +27,14 @@ function getMessageText(m: UIMessage): string {
 export default function ChatPage() {
   const scrollRef = useRef<HTMLDivElement>(null)
   const supabase = createClient()
-  const [user, setUser] = useState<any>(null)
+  const authRef = useRef(supabase.auth)
+  const [user, setUser] = useState<{ id: string; email?: string } | null>(null)
   
-  const [activeComponent, setActiveComponent] = useState<any>(null)
-  const [componentsHistory, setComponentsHistory] = useState<Record<string, any>>({})
+  const [activeComponent, setActiveComponent] = useState<{ component_type: string; component_data?: { title?: string; subtitle?: string; action_label?: string; options?: string[]; duration_minutes?: number; task_text?: string; } } | null>(null)
+  const [componentsHistory, setComponentsHistory] = useState<Record<string, { component_type: string; component_data?: { title?: string; subtitle?: string; action_label?: string; options?: string[]; duration_minutes?: number; task_text?: string; } }>>({})
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setUser(data?.user))
+    authRef.current.getUser().then(({ data }) => setUser(data?.user ? { id: data.user.id, email: data.user.email ?? undefined } : null))
   }, [])
 
   const { messages, sendMessage, status } = useChat({

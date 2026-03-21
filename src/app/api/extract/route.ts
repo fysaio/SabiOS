@@ -4,10 +4,11 @@ import { extractionPrompt } from '@/lib/prompts/extraction'
 import { updateMemory } from '@/lib/memory/updater'
 import { z } from 'zod'
 import { getGeminiModel } from '@/lib/gemini/conversation'
+import { ExtractionOutput } from '@/types/extraction'
 
 export async function POST(req: Request) {
   try {
-    const { message, userId, conversationId, messageId } = await req.json()
+    const { message, userId } = await req.json()
 
     // Generate strict JSON via AI SDK
     const { object } = await generateObject({
@@ -32,11 +33,11 @@ export async function POST(req: Request) {
     console.log('[BACKEND] 2. Background Extraction completed and DB updated:', object)
 
     // Write asynchronously to Supabase
-    await updateMemory(userId, object as any)
+    await updateMemory(userId, object as ExtractionOutput)
 
     return NextResponse.json({ success: true, extraction: object })
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Extraction error:", error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: error instanceof Error ? error.message : 'Unknown error' }, { status: 500 })
   }
 }

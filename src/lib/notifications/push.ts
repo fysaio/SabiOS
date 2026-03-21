@@ -46,7 +46,7 @@ export async function sendPushToAll(title: string, body: string, url?: string) {
     users.map(u => sendPushToUser(u.id, title, body, url))
   )
 
-  const sent = results.filter(r => r.status === 'fulfilled' && (r.value as any).sent).length
+  const sent = results.filter(r => r.status === 'fulfilled' && (r as PromiseFulfilledResult<{ sent: boolean }>).value.sent).length
 
   return { sent, total: users.length }
 }

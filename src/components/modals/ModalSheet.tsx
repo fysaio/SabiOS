@@ -6,7 +6,7 @@ interface ModalSheetProps {
   onClose?: () => void
   children: React.ReactNode
   badgeLabel?: string
-  badgeVariant?: 'red' | 'blue' | 'gray'
+  badgeVariant?: 'single' | 'multi' | 'rank'
   question?: string
 }
 
@@ -24,7 +24,7 @@ export function ModalSheet({
   question,
   children
 }: ModalSheetProps) {
-  const b = BADGE[badgeVariant]
+  const b = BADGE[badgeVariant || 'single']
   return (
     <AnimatePresence>
       {open && (

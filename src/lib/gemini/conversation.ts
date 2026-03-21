@@ -13,6 +13,7 @@ export const getGeminiModel = () => {
   return createGoogleGenerativeAI({ apiKey: process.env.GOOGLE_AI_API_KEY || '' })('gemini-2.5-flash')
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function chatStream(promptContext: string, messages: any[]) {
   const result = await streamText({
     model: getGeminiModel(), 

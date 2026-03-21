@@ -31,8 +31,8 @@ export default function AboutPage() {
       "Primary Goal": memory.user.primary_goal || 'Not set',
       "Primary Pain Point": memory.user.primary_pain_point || 'Not set',
       "Emotional Baseline": memory.working?.emotional_baseline || 'Neutral',
-      "Life Areas": memory.life_areas.map((la: any) => la.name).join(', ') || 'None explicitly tracked',
-      "People Tracked": memory.people.map((p: any) => `${p.name} (${p.relationship_type})`).join('\n') || 'None yet',
+      "Life Areas": memory.life_areas.map((la: { name: string }) => la.name).join(', ') || 'None explicitly tracked',
+      "People Tracked": memory.people.map((p: { name: string; relationship_type: string | null }) => `${p.name} (${p.relationship_type || 'unknown'})`).join('\n') || 'None yet',
       "Week Priorities": memory.working?.week_priorities?.join('\n') || 'None set',
       "Streak": `${memory.streak_count} day${memory.streak_count !== 1 ? 's' : ''}`
     }

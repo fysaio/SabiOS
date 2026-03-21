@@ -2,7 +2,7 @@
 import { useState, useEffect } from 'react'
 
 export function useMemory() {
-  const [memory, setMemory] = useState<any>(null)
+  const [memory, setMemory] = useState<Record<string, unknown> | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -13,8 +13,8 @@ export function useMemory() {
       if (!res.ok) throw new Error('Failed to fetch memory')
       const data = await res.json()
       setMemory(data)
-    } catch (err: any) {
-      setError(err.message)
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Unknown error')
     } finally {
       setLoading(false)
     }

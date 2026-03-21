@@ -15,7 +15,7 @@ export function PersonList({ people }: PersonListProps) {
   if (people.length === 0) {
     return (
       <p style={{ fontSize: 14, color: 'var(--st)', textAlign: 'center', padding: 20 }}>
-        No people tracked yet. Mention someone in chat and I'll remember them.
+        No people tracked yet. Mention someone in chat and I&apos;ll remember them.
       </p>
     )
   }

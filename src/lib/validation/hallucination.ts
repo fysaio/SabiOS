@@ -135,7 +135,7 @@ export async function validateResponse(
   const valid = criticalFlags.length === 0
 
   // If critical flags exist, strip the problematic claims from the response
-  let cleaned = response
+  const cleaned = response
   if (!valid) {
     // For each critical flag about unknown names, we can't easily strip them
     // but we log them for the regeneration pass

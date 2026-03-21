@@ -14,7 +14,7 @@ const supabase = createClient(
  */
 export async function POST(req: Request) {
   try {
-    const { userId, title, body: notifBody, url } = await req.json()
+    const { userId, title, body: notifBody } = await req.json()
 
     if (!userId || !title) {
       return NextResponse.json({ error: 'userId and title are required' }, { status: 400 })
@@ -66,8 +66,8 @@ export async function POST(req: Request) {
     })
 
     return NextResponse.json({ sent: true })
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[NOTIFICATIONS] Send error:', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: error instanceof Error ? error.message : 'Unknown error' }, { status: 500 })
   }
 }

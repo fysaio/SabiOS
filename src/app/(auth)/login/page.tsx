@@ -1,6 +1,7 @@
 'use client'
 import { motion } from 'framer-motion'
 import { createClient } from '@/utils/supabase/client'
+import Image from 'next/image'
 
 export default function LoginPage() {
   const supabase = createClient()
@@ -67,7 +68,7 @@ export default function LoginPage() {
           transition={{ delay: 0.1, type: 'spring', stiffness: 280, damping: 22 }}
           style={{ margin: '0 auto 24px', display: 'flex', justifyContent: 'center' }}
         >
-          <img src="/icon.svg" width={80} height={80} alt="SabiOS Icon" style={{ borderRadius: 22, boxShadow: '0 4px 20px rgba(26,22,16,.10)' }} />
+          <Image src="/icon.svg" width={80} height={80} alt="SabiOS Icon" style={{ borderRadius: 22, boxShadow: '0 4px 20px rgba(26,22,16,.10)' }} />
         </motion.div>
 
         {/* Wordmark */}
@@ -77,7 +78,7 @@ export default function LoginPage() {
           transition={{ delay: 0.18 }}
           style={{ margin: '0 0 8px', display: 'flex', justifyContent: 'center' }}
         >
-          <img src="/wordmark.svg" height={40} alt="SabiOS" />
+          <Image src="/wordmark.svg" width={116} height={40} alt="SabiOS" />
         </motion.div>
 
         <motion.p

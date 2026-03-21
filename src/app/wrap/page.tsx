@@ -24,19 +24,20 @@ function getMessageText(m: UIMessage): string {
 export default function WrapPage() {
   const scrollRef = useRef<HTMLDivElement>(null)
   const supabase = createClient()
+  const authRef = useRef(supabase.auth)
   const router = useRouter()
-  const [user, setUser] = useState<any>(null)
+  const [user, setUser] = useState<{ id: string } | null>(null)
   
-  const [activeComponent, setActiveComponent] = useState<any>(null)
+  const [activeComponent, setActiveComponent] = useState<{ component_type: string; component_data?: Record<string, unknown> } | null>(null)
   const [summaryData, setSummaryData] = useState({ tasksCompleted: 0, tasksCarriedForward: 0, streak: 0 })
   const [isWiping, setIsWiping] = useState(false)
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setUser(data?.user))
+    authRef.current.getUser().then(({ data }) => setUser(data?.user ? { id: data.user.id } : null))
     fetch('/api/telemetry/wrap').then(res => res.json()).then(setSummaryData)
   }, [])
 
-  const { messages, sendMessage, setMessages, status } = useChat({
+  const { messages, sendMessage, status } = useChat({
     transport: new TextStreamChatTransport({ api: '/api/chat', body: { mode: 'evening_wrap', conversationId: 'today-conversation' } }),
     messages: [{ id: 'wrap-start', role: 'assistant', parts: [{ type: 'text', text: "How did today actually go — talk to me." }] }],
     onFinish: async ({ message, messages: allMessages }) => {
@@ -117,8 +118,8 @@ export default function WrapPage() {
                <DaySummary 
                  dayLabel={new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
                  items={[
-                   ...Array(summaryData.tasksCompleted).fill(null).map((_: any, i: number) => ({ text: `Task ${i + 1} completed`, type: 'done' as const })),
-                   ...Array(summaryData.tasksCarriedForward).fill(null).map((_: any, i: number) => ({ text: `Task ${i + 1} carried forward`, type: 'carried' as const })),
+                   ...Array(summaryData.tasksCompleted).fill(null).map((_: unknown, i: number) => ({ text: `Task ${i + 1} completed`, type: 'done' as const })),
+                   ...Array(summaryData.tasksCarriedForward).fill(null).map((_: unknown, i: number) => ({ text: `Task ${i + 1} carried forward`, type: 'carried' as const })),
                  ]}
                  streakCount={summaryData.streak}
                />

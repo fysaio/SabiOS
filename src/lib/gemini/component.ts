@@ -11,7 +11,7 @@ import { componentPrompt } from '@/lib/prompts/component'
 export async function runComponentDecision(input: {
   message: string
   sabiResponse: string
-  extraction: any
+  extraction: Record<string, unknown>
   userId: string
 }) {
   const { object } = await generateObject({

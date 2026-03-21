@@ -32,7 +32,7 @@ export async function POST(req: Request) {
       cleaned: result.cleaned,
       correctionPrompt: result.valid ? null : buildCorrectionPrompt(result.flags)
     })
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[VALIDATION] Error:', error)
     // On validation error, allow through rather than blocking the user
     return NextResponse.json({ valid: true, flags: [], cleaned: '' })

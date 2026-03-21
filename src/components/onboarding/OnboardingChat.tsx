@@ -5,14 +5,13 @@ interface OnboardingChatProps {
   messages: Array<{ id: string; role: string; text: string }>
   isStreaming: boolean
   progress: number
-  onSend: (text: string) => void
 }
 
 /**
  * Onboarding conversation widget.
  * Wraps the chat messages with a progress indicator and warm intro style.
  */
-export function OnboardingChat({ messages, isStreaming, progress, onSend }: OnboardingChatProps) {
+export function OnboardingChat({ messages, isStreaming, progress }: OnboardingChatProps) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* Progress indicator */}

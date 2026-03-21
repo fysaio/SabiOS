@@ -4,7 +4,7 @@ import { useRef, useEffect, ReactNode } from 'react'
 interface MessageListProps {
   children: ReactNode
   /** Dependency array that triggers auto-scroll */
-  scrollDeps?: any[]
+  scrollDeps?: unknown[]
 }
 
 export function MessageList({ children, scrollDeps = [] }: MessageListProps) {
@@ -17,6 +17,7 @@ export function MessageList({ children, scrollDeps = [] }: MessageListProps) {
         behavior: 'smooth'
       })
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, scrollDeps)
 
   return (

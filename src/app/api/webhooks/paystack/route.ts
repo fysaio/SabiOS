@@ -49,8 +49,8 @@ export async function POST(req: Request) {
 
     // Always 200 OK so Paystack doesn't retry
     return NextResponse.json({ status: 'success' })
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('Webhook error:', err)
-    return NextResponse.json({ error: err.message }, { status: 500 })
+    return NextResponse.json({ error: err instanceof Error ? err.message : 'Unknown error' }, { status: 500 })
   }
 }

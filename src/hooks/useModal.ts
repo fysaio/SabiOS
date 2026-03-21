@@ -4,7 +4,7 @@ import { useState, useCallback } from 'react'
 interface ModalState {
   isOpen: boolean
   componentType: string | null
-  componentData: any
+  componentData: Record<string, unknown> | null
 }
 
 export function useModal() {
@@ -14,7 +14,7 @@ export function useModal() {
     componentData: null
   })
 
-  const openModal = useCallback((componentType: string, componentData: any = {}) => {
+  const openModal = useCallback((componentType: string, componentData: Record<string, unknown> | null = null) => {
     setModal({ isOpen: true, componentType, componentData })
   }, [])
 

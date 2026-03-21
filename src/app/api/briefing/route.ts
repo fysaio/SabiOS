@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+export const dynamic = 'force-dynamic'
 import { createClient } from '@supabase/supabase-js'
 import { buildMemoryPackage } from '@/lib/memory/assembler'
 import { getTodayEvents } from '@/lib/calendar/google'
@@ -100,8 +101,8 @@ ${JSON.stringify(memory.working?.carried_items || [])}`,
     })
 
     return NextResponse.json({ briefing: briefingText, cached: false })
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[BRIEFING] Error:', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: error instanceof Error ? error.message : 'Unknown error' }, { status: 500 })
   }
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+export const dynamic = 'force-dynamic'
 import { createClient } from '@supabase/supabase-js'
 
 // This cron runs at midnight every day via Vercel Cron
@@ -73,8 +74,8 @@ export async function GET(req: Request) {
       wrapped: activeConvos?.length || 0,
       newConversations: activeUsers?.length || 0 
     })
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[CRON midnight-reset] Fatal error:', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: error instanceof Error ? error.message : 'Unknown error' }, { status: 500 })
   }
 }

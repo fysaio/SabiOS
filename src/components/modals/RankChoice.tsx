@@ -25,7 +25,7 @@ function RankItem({ id, rank, label }: { id: string; rank: number; label: string
       ref={setNodeRef}
       style={{
         transform: CSS.Transform.toString(transform),
-        transition,
+        transition: isDragging ? 'none' : (transition || 'all 0.15s ease'),
         display: 'flex', alignItems: 'center', gap: 13,
         background: isDragging ? 'var(--tc-l)' : 'var(--ww)',
         border: `1.5px solid ${isDragging ? 'var(--tc-m)' : 'var(--bd)'}`,
@@ -34,7 +34,6 @@ function RankItem({ id, rank, label }: { id: string; rank: number; label: string
         cursor: isDragging ? 'grabbing' : 'grab',
         opacity: isDragging ? 0.9 : 1,
         boxShadow: isDragging ? '0 10px 28px rgba(26,22,16,.14)' : '0 1px 3px rgba(26,22,16,.04)',
-        transition: isDragging ? 'none' : 'all 0.15s ease',
         userSelect: 'none',
       }}
       {...attributes}

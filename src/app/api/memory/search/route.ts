@@ -20,8 +20,8 @@ export async function POST(req: Request) {
     const results = await searchMemory(user.id, query, limit)
 
     return NextResponse.json({ results })
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[MEMORY SEARCH] Error:', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: error instanceof Error ? error.message : 'Unknown error' }, { status: 500 })
   }
 }

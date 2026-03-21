@@ -6,7 +6,7 @@ import { getGeminiModel } from '@/lib/gemini/conversation'
 
 export async function POST(req: Request) {
   try {
-    const { message, sabiResponse, extraction, userId } = await req.json()
+    const { message, sabiResponse, extraction } = await req.json()
 
     // Pass everything to Gemini to decide if we pop a UI card
     const { object } = await generateObject({
@@ -41,8 +41,8 @@ export async function POST(req: Request) {
     })
 
     return NextResponse.json({ component: object })
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Component Decision Error:", error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: error instanceof Error ? error.message : 'Unknown error' }, { status: 500 })
   }
 }

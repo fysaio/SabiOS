@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
-import { getGeminiModel } from '@/lib/gemini/conversation'
+import { createGoogleGenerativeAI } from '@ai-sdk/google'
+import { createVertex } from '@ai-sdk/google-vertex'
 import { embed } from 'ai'
 
 function getServiceClient() {
@@ -10,12 +11,26 @@ function getServiceClient() {
 }
 
 /**
+ * Get a Gemini embedding model (not a language model).
+ */
+function getEmbeddingModel() {
+  if (process.env.GOOGLE_VERTEX_PROJECT) {
+    const vertex = createVertex({
+      project: process.env.GOOGLE_VERTEX_PROJECT,
+      location: process.env.GOOGLE_VERTEX_LOCATION || 'us-central1'
+    })
+    return vertex.embeddingModel('text-embedding-004')
+  }
+  const google = createGoogleGenerativeAI({ apiKey: process.env.GOOGLE_AI_API_KEY || '' })
+  return google.embeddingModel('text-embedding-004')
+}
+
+/**
  * Generate text embeddings using Gemini's embedding model.
  */
 export async function generateEmbedding(text: string): Promise<number[]> {
-  const model = getGeminiModel()
   const { embedding } = await embed({
-    model,
+    model: getEmbeddingModel(),
     value: text
   })
   return embedding
@@ -101,7 +116,7 @@ export async function searchMemory(
   }
 }
 
-async function textFallbackSearch(supabase: any, userId: string, query: string, limit: number) {
+async function textFallbackSearch(supabase: ReturnType<typeof getServiceClient>, userId: string, query: string, limit: number) {
   const { data } = await supabase
     .from('episodic_memory')
     .select('content, category, importance')
@@ -110,5 +125,5 @@ async function textFallbackSearch(supabase: any, userId: string, query: string, 
     .order('importance', { ascending: false })
     .limit(limit)
 
-  return (data || []).map((d: any) => ({ ...d, similarity: 0.5 }))
+  return (data || []).map((d: { content: string; category: string; importance: number }) => ({ ...d, similarity: 0.5 }))
 }
