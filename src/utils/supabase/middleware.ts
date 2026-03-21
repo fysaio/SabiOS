@@ -42,8 +42,33 @@ export const updateSession = async (request: NextRequest) => {
   if (isProtected && !user) {
     return NextResponse.redirect(new URL('/login', request.url))
   }
-  if (user && request.nextUrl.pathname === '/login') {
-    return NextResponse.redirect(new URL('/chat', request.url))
+
+  if (user) {
+    const isLoginPath = request.nextUrl.pathname === '/login'
+    
+    // Check onboarding status
+    const { data: userData } = await supabase
+      .from('users')
+      .select('onboarding_complete')
+      .eq('id', user.id)
+      .single()
+
+    const isOnboardingComplete = userData?.onboarding_complete === true
+    const isGoingToChat = request.nextUrl.pathname.startsWith('/chat')
+    const isGoingToOnboarding = request.nextUrl.pathname.startsWith('/onboarding')
+
+    // Redirect login to the appropriate portal
+    if (isLoginPath) {
+      return NextResponse.redirect(new URL(isOnboardingComplete ? '/chat' : '/onboarding', request.url))
+    }
+
+    // Protect chat vs onboarding zones
+    if (!isOnboardingComplete && isGoingToChat) {
+      return NextResponse.redirect(new URL('/onboarding', request.url))
+    }
+    if (isOnboardingComplete && isGoingToOnboarding) {
+      return NextResponse.redirect(new URL('/chat', request.url))
+    }
   }
 
   return supabaseResponse

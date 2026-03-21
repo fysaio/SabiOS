@@ -4,9 +4,20 @@ import { createVertex } from '@ai-sdk/google-vertex'
 
 export const getGeminiModel = () => {
   if (process.env.GOOGLE_VERTEX_PROJECT) {
+    let authOptions = undefined;
+    if (process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON) {
+      try {
+        const credentials = JSON.parse(process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON);
+        authOptions = { credentials };
+      } catch (e) {
+        console.error("Failed to parse GOOGLE_APPLICATION_CREDENTIALS_JSON", e);
+      }
+    }
+
     const vertex = createVertex({
       project: process.env.GOOGLE_VERTEX_PROJECT,
-      location: process.env.GOOGLE_VERTEX_LOCATION || 'us-central1'
+      location: process.env.GOOGLE_VERTEX_LOCATION || 'us-central1',
+      googleAuthOptions: authOptions
     })
     return vertex('gemini-2.5-flash')
   }

@@ -10,6 +10,7 @@ import { InputBar } from '@/components/layout/InputBar'
 import { SabiBubble } from '@/components/chat/SabiBubble'
 import { UserBubble } from '@/components/chat/UserBubble'
 import { TypingIndicator } from '@/components/chat/TypingIndicator'
+import { useChatStore } from '@/stores/chatStore'
 
 // UI Modals / Cards
 import { TaskCard } from '@/components/cards/TaskCard'
@@ -33,11 +34,14 @@ export default function ChatPage() {
   const [activeComponent, setActiveComponent] = useState<{ component_type: string; component_data?: { title?: string; subtitle?: string; action_label?: string; options?: string[]; duration_minutes?: number; task_text?: string; } } | null>(null)
   const [componentsHistory, setComponentsHistory] = useState<Record<string, { component_type: string; component_data?: { title?: string; subtitle?: string; action_label?: string; options?: string[]; duration_minutes?: number; task_text?: string; } }>>({})
 
+  const { messages: storeMessages, setMessages: setStoreMessages } = useChatStore()
+  const [isReady, setIsReady] = useState(false)
+
   useEffect(() => {
     authRef.current.getUser().then(({ data }) => setUser(data?.user ? { id: data.user.id, email: data.user.email ?? undefined } : null))
   }, [])
 
-  const { messages, sendMessage, status } = useChat({
+  const { messages, setMessages, sendMessage, status } = useChat({
     transport: new TextStreamChatTransport({ api: '/api/chat', body: { mode: 'freeform', conversationId: 'today-conversation' } }),
     onFinish: async ({ message, messages: allMessages }) => {
       const text = getMessageText(message)
@@ -94,6 +98,47 @@ export default function ChatPage() {
   })
 
   const isStreaming = status === 'streaming' || status === 'submitted'
+
+  // Load from store or DB on mount
+  useEffect(() => {
+    if (storeMessages.length > 0) {
+      setMessages(storeMessages)
+      setIsReady(true)
+      return
+    }
+    
+    authRef.current.getUser().then(async ({ data }) => {
+      if (data?.user) {
+        try {
+          const res = await fetch('/api/chat/history')
+          if (res.ok) {
+            const json = await res.json()
+            if (json.messages?.length > 0) {
+              const history = json.messages.map((m: { id: string; role: 'user' | 'assistant'; content: string }) => ({
+                id: m.id,
+                role: m.role,
+                content: m.content,
+                parts: [{ type: 'text', text: m.content }]
+              }))
+              setMessages(history)
+              setStoreMessages(history)
+            }
+          }
+        } catch (e) {
+          console.error(e)
+        }
+      }
+      setIsReady(true)
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Sync to store on every message update
+  useEffect(() => {
+    if (isReady && messages.length > 0) {
+      setStoreMessages(messages)
+    }
+  }, [messages, isReady, setStoreMessages])
 
   useEffect(() => {
     if (scrollRef.current) {
