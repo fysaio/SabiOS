@@ -18,7 +18,7 @@ function getMessageText(m: UIMessage): string {
       .map(p => p.text)
       .join('')
   }
-  return ('content' in m ? (m as any).content : '') || ''
+  return ('content' in m ? (m as { content?: string }).content : '') || ''
 }
 
 export default function OnboardingPage() {

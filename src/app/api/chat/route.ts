@@ -18,12 +18,12 @@ export async function POST(req: Request) {
     const { messages: rawMessages, conversationId, mode = 'freeform' } = await req.json()
     
     // Normalize incoming messages to ensure 'content' string is present for AI SDK
-    const messages = rawMessages.map((m: any) => {
+    const messages = rawMessages.map((m: { role: string; content?: string; parts?: Array<{ type: string; text: string }> }) => {
       let content = m.content;
       if (!content && m.parts) {
         content = m.parts
-          .filter((p: any) => p.type === 'text')
-          .map((p: any) => p.text)
+          .filter((p: { type: string; text: string }) => p.type === 'text')
+          .map((p: { type: string; text: string }) => p.text)
           .join('')
       }
       return {
