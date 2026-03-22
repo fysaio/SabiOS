@@ -1,7 +1,7 @@
 'use client'
 export const dynamic = 'force-dynamic'
 import { useEffect, useState } from 'react'
-import { motion } from 'framer-motion'
+import { motion, AnimatePresence } from 'framer-motion'
 import { useRouter } from 'next/navigation'
 import { createBrowserClient } from '@supabase/ssr'
 import { StatusBar } from '@/components/layout/StatusBar'
@@ -82,6 +82,35 @@ export default function AboutPage() {
   const [data, setData] = useState<AboutData | null>(null)
   const [loading, setLoading] = useState(true)
 
+  const [expandedPerson, setExpandedPerson] = useState<string | null>(null)
+  const [personLogs, setPersonLogs] = useState<Record<string, Array<{ date: string; context: string }>>>({})
+
+  const handlePersonTap = async (personName: string) => {
+    if (expandedPerson === personName) {
+      setExpandedPerson(null)
+      return
+    }
+    setExpandedPerson(personName)
+    if (!personLogs[personName]) {
+      const supabase = createBrowserClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+      )
+      const { data: { user } } = await supabase.auth.getUser()
+      if (user) {
+        const { data } = await supabase.from('contact_log')
+          .select('date, context')
+          .eq('user_id', user.id)
+          .eq('person_name', personName)
+          .order('date', { ascending: false })
+        
+        if (data) {
+          setPersonLogs(prev => ({ ...prev, [personName]: data }))
+        }
+      }
+    }
+  }
+
   useEffect(() => {
     const load = async () => {
       if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
@@ -142,9 +171,14 @@ export default function AboutPage() {
 
   return (
     <div style={{
-      width: '100%', height: '100dvh', background: 'var(--ww)',
-      position: 'fixed', inset: 0,
-      display: 'flex', flexDirection: 'column', fontFamily: 'Outfit, sans-serif',
+      width: '100%',
+      height: '100dvh',
+      background: 'var(--ww)',
+      position: 'fixed',
+      inset: 0,
+      display: 'flex',
+      flexDirection: 'column',
+      fontFamily: 'Outfit, sans-serif',
     }}>
       <StatusBar />
       <TabBar />
@@ -217,24 +251,60 @@ export default function AboutPage() {
           ) : (
             data?.people.map((p, i) => {
               const isEven = p.name.charCodeAt(0) % 2 === 0
+              const isExpanded = expandedPerson === p.name
+              const logs = personLogs[p.name]
               return (
-                <motion.div key={i} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.14 + i * 0.06 }} style={{
-                  display: 'flex', alignItems: 'center', gap: 12, padding: '9px 0',
+                <motion.div key={i} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.14 + i * 0.06 }} 
+                  onClick={() => handlePersonTap(p.name)}
+                  style={{
+                  display: 'flex', flexDirection: 'column', padding: '9px 0', cursor: 'pointer',
                   borderBottom: i < (data?.people.length ?? 0) - 1 ? '1px solid var(--st-l)' : 'none',
                 }}>
-                  <div style={{
-                    width: 34, height: 34, borderRadius: '50%', flexShrink: 0,
-                    background: isEven ? 'var(--tc-l)' : 'var(--bl-l)',
-                    color: isEven ? 'var(--tc)' : 'var(--bl)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    fontSize: 13, fontWeight: 700,
-                  }}>
-                    {p.name.charAt(0)}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <div style={{
+                      width: 34, height: 34, borderRadius: '50%', flexShrink: 0,
+                      background: isEven ? 'var(--tc-l)' : 'var(--bl-l)',
+                      color: isEven ? 'var(--tc)' : 'var(--bl)',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      fontSize: 13, fontWeight: 700,
+                    }}>
+                      {p.name.charAt(0)}
+                    </div>
+                    <div style={{ flex: 1 }}>
+                      <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--ch)', margin: 0 }}>{p.name}</p>
+                      <p style={{ fontSize: 11, color: 'var(--st)', margin: 0 }}>{p.pending_action ?? p.relationship_type ?? ''}</p>
+                    </div>
                   </div>
-                  <div style={{ flex: 1 }}>
-                    <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--ch)', margin: 0 }}>{p.name}</p>
-                    <p style={{ fontSize: 11, color: 'var(--st)', margin: 0 }}>{p.pending_action ?? p.relationship_type ?? ''}</p>
-                  </div>
+
+                  <AnimatePresence>
+                    {isExpanded && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        style={{ overflow: 'hidden', paddingLeft: 46 }}
+                      >
+                        <div style={{ padding: '12px 0 4px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                          {!logs ? (
+                            <div style={{ fontSize: 11, color: 'var(--mid)' }}>Loading history...</div>
+                          ) : logs.length === 0 ? (
+                            <div style={{ fontSize: 11, color: 'var(--mid)' }}>No contact history logged yet.</div>
+                          ) : (
+                            logs.map((L, j) => (
+                              <div key={j}>
+                                <div style={{ fontSize: 9, fontFamily: 'DM Mono, monospace', color: 'var(--st)', marginBottom: 2 }}>
+                                  {new Date(L.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                                </div>
+                                <div style={{ fontSize: 12, color: 'var(--ch)', lineHeight: 1.4 }}>
+                                  {L.context}
+                                </div>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </motion.div>
               )
             })

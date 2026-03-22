@@ -1,83 +1,199 @@
-import { createClient } from '@/utils/supabase/server'
+import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
-import { MemoryPackage } from '@/types/memory'
+import { generateEmbedding } from './embeddings'
 
-export async function buildMemoryPackage(userId: string): Promise<MemoryPackage> {
-  const cookieStore = await cookies()
-  const supabase = createClient(cookieStore)
+export interface MemoryPackage {
+  user: {
+    name: string
+    summary: string
+    timezone: string
+    morning_style: string
+    energy_pattern: string
+    primary_goal: string
+    primary_pain: string
+  }
+  today: {
+    priorities: Array<{ task: string; urgency: string; deadline: string }>
+    followups: Array<{ person: string; action: string; days_overdue: number }>
+    habits: Array<{ habit: string; streak: number; done_today: boolean }>
+    calendar: Array<{ title: string; start: string; end: string }>
+    emotional_baseline: string
+    mode: string
+  }
+  recent: {
+    yesterday_summary: string
+    completed_this_week: string[]
+    people_contacted: Array<{ name: string; when: string }>
+    carried_items: string[]
+  }
+  retrieved: Array<{
+    content: string
+    category: string
+    importance: number
+    age_days: number
+  }>
+  people_snapshot: Array<{
+    name: string
+    relationship: string
+    last_contact: string
+    pending: string | null
+    days_since: number
+  }>
+}
 
-  // Fetch all layers in parallel for speed
+export async function buildMemoryPackage(
+  userId: string,
+  currentMessage: string = ''
+): Promise<MemoryPackage> {
+  const cookieStore = cookies()
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    {
+      cookies: {
+        getAll() { return cookieStore.getAll() },
+        setAll(s) {
+          s.forEach(({ name, value, options }) => cookieStore.set(name, value, options))
+        },
+      },
+    }
+  )
+
+  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
+
+  // LAYER 1 — Always fetch. Small. Essential.
   const [
-    { data: user },
-    { data: core },
-    { data: areas },
+    { data: profile },
+    { data: wm },
     { data: people },
-    { data: working },
-    { data: recent_episodic }
+    { data: userData },
   ] = await Promise.all([
-    supabase.from('users').select('name, plan, people_limit, habits_limit, memory_depth_days, streak_count, streak_last_date').eq('id', userId).single(),
-    supabase.from('core_profiles').select('*').eq('user_id', userId).single(),
-    supabase.from('life_areas').select('*').eq('user_id', userId),
-    supabase.from('people').select('*').eq('user_id', userId),
-    supabase.from('working_memory').select('*').eq('user_id', userId).single(),
-    supabase.from('episodic_memory').select('content, category, created_at, importance').eq('user_id', userId).order('created_at', { ascending: false }).limit(20)
+    supabase.from('core_profiles').select(
+      'preferred_name, onboarding_summary, morning_style, energy_pattern, primary_goal, primary_pain_point'
+    ).eq('user_id', userId).single(),
+
+    supabase.from('working_memory').select(
+      'open_tasks, open_followups, active_habits, emotional_baseline, yesterday_summary, carried_items'
+    ).eq('user_id', userId).single(),
+
+    supabase.from('people').select(
+      'name, relationship_type, last_contact_date, pending_action, contact_frequency'
+    ).eq('user_id', userId).eq('is_active', true).limit(8),
+
+    supabase.from('users').select(
+      'timezone, current_mode'
+    ).eq('id', userId).single(),
   ])
 
-  // Map to the strict MemoryPackage interface defined in PRD Section 13
+  // LAYER 2 — Recent context. Last 7 days.
+  const [
+    { data: completedRecently },
+    { data: contactedRecently },
+  ] = await Promise.all([
+    supabase.from('tasks').select('title, done_at')
+      .eq('user_id', userId).eq('status', 'done')
+      .gte('done_at', sevenDaysAgo)
+      .order('done_at', { ascending: false })
+      .limit(8),
+
+    supabase.from('people').select('name, last_contact_date')
+      .eq('user_id', userId)
+      .gte('last_contact_date',
+        new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0])
+      .order('last_contact_date', { ascending: false }),
+  ])
+
+  // LAYER 3 — Vector similarity. Relevant to THIS message only.
+  let retrievedMemories: MemoryPackage['retrieved'] = []
+  if (currentMessage.length > 10) {
+    try {
+      const embedding = await generateEmbedding(currentMessage)
+      const { data: similar } = await supabase.rpc('match_episodic_memories', {
+        p_user_id: userId,
+        p_embedding: embedding,
+        p_match_threshold: 0.75,
+        p_match_count: 3,
+      })
+      if (similar) {
+        retrievedMemories = similar.map((m: {
+          content: string
+          category: string
+          importance: number
+          created_at: string
+        }) => ({
+          content: m.content,
+          category: m.category,
+          importance: m.importance,
+          age_days: Math.floor(
+            (Date.now() - new Date(m.created_at).getTime()) / (1000 * 60 * 60 * 24)
+          ),
+        }))
+      }
+    } catch { /* continue without retrieved memories — non-fatal */ }
+  }
+
+  // Process open tasks — top 3 only
+  const openTasks = ((wm?.open_tasks as Array<{
+    task: string; urgency: string; deadline: string
+  }>) ?? []).slice(0, 3)
+
+  // Process followups — calculate days overdue
+  const followups = ((wm?.open_followups as Array<{
+    person: string; action: string; since?: string
+  }>) ?? []).slice(0, 3).map(f => ({
+    person: f.person,
+    action: f.action,
+    days_overdue: f.since
+      ? Math.floor((Date.now() - new Date(f.since).getTime()) / (1000 * 60 * 60 * 24))
+      : 0,
+  }))
+
+  // Process people — sort by days since contact
+  const peopleSnapshot = (people ?? []).map(p => {
+    const daysSince = p.last_contact_date
+      ? Math.floor(
+          (Date.now() - new Date(p.last_contact_date).getTime()) / (1000 * 60 * 60 * 24)
+        )
+      : 999
+    return {
+      name: p.name,
+      relationship: p.relationship_type ?? 'contact',
+      last_contact: p.last_contact_date ?? 'never',
+      pending: p.pending_action,
+      days_since: daysSince,
+    }
+  }).sort((a, b) => b.days_since - a.days_since)
+
   return {
     user: {
-      name: user?.name || 'User',
-      age_range: core?.age_range || null,
-      location: core?.location || null,
-      life_stage: core?.life_stage || null,
-      communication_style: core?.communication_style || null,
-      planning_style: core?.planning_style || null,
-      morning_style: core?.morning_style || null,
-      vulnerability_window: core?.vulnerability_window || null,
-      primary_pain_point: core?.primary_pain_point || null,
-      primary_goal: core?.primary_goal || null,
-      has_spiritual_life: core?.has_spiritual_life || false,
-      spiritual_notes: core?.spiritual_notes || null,
-      onboarding_summary: core?.onboarding_summary || null,
+      name: profile?.preferred_name ?? 'there',
+      summary: profile?.onboarding_summary ?? '',
+      timezone: userData?.timezone ?? 'Africa/Lagos',
+      morning_style: profile?.morning_style ?? '',
+      energy_pattern: profile?.energy_pattern ?? '',
+      primary_goal: profile?.primary_goal ?? '',
+      primary_pain: profile?.primary_pain_point ?? '',
     },
-    life_areas: (areas || []).map(a => ({
-      name: a.name,
-      category: a.category,
-      time_weight: a.time_weight,
-    })),
-    people: (people || []).map(p => ({
-      name: p.name,
-      relationship_type: p.relationship_type,
-      relationship_depth: p.relationship_depth,
-      last_contact_date: p.last_contact_date,
-      pending_action: p.pending_action,
-      notes: p.notes,
-    })),
-    working: {
-      open_tasks: working?.open_tasks || [],
-      open_followups: working?.open_followups || [],
-      week_priorities: working?.week_priorities || [],
-      yesterday_summary: working?.yesterday_summary || null,
-      carried_items: working?.carried_items || [],
-      emotional_baseline: working?.emotional_baseline || 'neutral',
-      active_habits: working?.active_habits || [],
-      todays_reminders: working?.todays_reminders || [],
+    today: {
+      priorities: openTasks,
+      followups,
+      habits: (wm?.active_habits as Array<{
+        habit: string; streak: number; done_today: boolean
+      }>) ?? [],
+      calendar: [],
+      emotional_baseline: wm?.emotional_baseline ?? 'neutral',
+      mode: userData?.current_mode ?? 'freeform',
     },
-    recent_memories: (recent_episodic || []).map(m => ({
-      content: m.content,
-      category: m.category,
-      created_at: m.created_at,
-      importance: m.importance,
-    })),
-    plan: {
-      tier: (user?.plan as 'free' | 'pro') || 'free',
-      people_used: (people || []).length,
-      people_limit: user?.people_limit || 5,
-      habits_used: (working?.active_habits || []).length,
-      habit_limit: user?.habits_limit || 1,
-      memory_depth_days: user?.memory_depth_days || 30,
+    recent: {
+      yesterday_summary: wm?.yesterday_summary ?? '',
+      completed_this_week: (completedRecently ?? []).map(t => t.title),
+      people_contacted: (contactedRecently ?? []).map(p => ({
+        name: p.name,
+        when: p.last_contact_date ?? '',
+      })),
+      carried_items: (wm?.carried_items as string[]) ?? [],
     },
-    streak_count: user?.streak_count || 0,
-    streak_last_date: user?.streak_last_date || null,
+    retrieved: retrievedMemories,
+    people_snapshot: peopleSnapshot,
   }
 }

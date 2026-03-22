@@ -1,8 +1,9 @@
+export const dynamic = 'force-dynamic'
 import { NextResponse } from 'next/server'
 import { createClient } from '@/utils/supabase/server'
 import { cookies } from 'next/headers'
 import { generateObject } from 'ai'
-import { extractionPrompt } from '@/lib/prompts/extraction'
+import { EXTRACTION_SYSTEM_PROMPT } from '@/lib/prompts/extraction'
 import { updateMemory } from '@/lib/memory/updater'
 import { z } from 'zod'
 import { getGeminiModel } from '@/lib/gemini/conversation'
@@ -15,7 +16,7 @@ export async function POST(req: Request) {
     // Generate strict JSON via AI SDK
     const { object } = await generateObject({
       model: getGeminiModel(),
-      system: extractionPrompt,
+      system: EXTRACTION_SYSTEM_PROMPT,
       prompt: `Extract facts from this user message: "${message}"`,
       schema: z.object({
         people_mentioned: z.array(z.object({ name: z.string(), relationship: z.string(), context: z.string(), confidence: z.string() })).optional(),
@@ -35,7 +36,7 @@ export async function POST(req: Request) {
     console.log('[BACKEND] 2. Background Extraction completed and DB updated:', object)
 
     // Write asynchronously to Supabase
-    await updateMemory(userId, object as ExtractionOutput)
+    await updateMemory(userId, object as ExtractionOutput, message)
 
     // Resilient detection for filled categories
     const cookieStore = await cookies()

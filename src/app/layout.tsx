@@ -3,6 +3,7 @@ import { Outfit, DM_Mono } from 'next/font/google'
 import './globals.css'
 import { Analytics } from "@vercel/analytics/next"
 import { UserProvider } from '@/components/layout/UserProvider'
+import { PageTransition } from '@/components/layout/PageTransition'
 const outfit = Outfit({
   subsets: ['latin'],
   weight: ['300', '400', '500', '600', '700', '800', '900'],
@@ -46,7 +47,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`${outfit.variable} ${dmMono.variable}`}>
       <body style={{ background: 'var(--ww)', fontFamily: 'var(--font-outfit)' }}>
         <UserProvider />
-        {children}
+        <PageTransition>
+          {children}
+        </PageTransition>
         <Analytics />
       </body>
     </html>

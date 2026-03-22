@@ -71,10 +71,13 @@ function FocusContent() {
 
   return (
     <div style={{
-      width: '100%', height: '100dvh', background: 'var(--ww)',
-      position: 'fixed', inset: 0,
-      display: 'flex', flexDirection: 'column',
-      alignItems: 'center', justifyContent: 'center',
+      width: '100%',
+      height: '100dvh',
+      background: 'var(--ww)',
+      position: 'fixed',
+      inset: 0,
+      display: 'flex',
+      flexDirection: 'column',
       fontFamily: 'Outfit, sans-serif',
     }}>
       <div style={{

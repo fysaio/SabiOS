@@ -29,7 +29,6 @@ export function PhoneFrame({ children }: PhoneFrameProps) {
           }
           .app-inner {
             width: 430px;
-            min-height: 100vh;
             min-height: 100dvh;
             background: var(--ww);
             border-radius: 40px;
@@ -41,15 +40,10 @@ export function PhoneFrame({ children }: PhoneFrameProps) {
             margin: 24px 0;
           }
         }
-
         @media (max-width: 480px) {
-          .app-outer {
-            width: 100%;
-            background: var(--ww);
-          }
+          .app-outer { width: 100%; background: var(--ww); }
           .app-inner {
             width: 100%;
-            min-height: 100vh;
             min-height: 100dvh;
             background: var(--ww);
             display: flex;

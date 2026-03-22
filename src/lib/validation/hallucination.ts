@@ -8,7 +8,7 @@
  * Medium flags → log, allow through
  */
 
-import { MemoryPackage } from '@/types/memory'
+import { MemoryPackage } from '@/lib/memory/assembler'
 
 interface Message {
   role: 'user' | 'assistant'
@@ -40,7 +40,7 @@ function extractNames(text: string): string[] {
     'Yes', 'No', 'Okay', 'Ok',
     'After', 'Before', 'Which', 'Then', 'Because', 'Since', 'While', 'Although', 
     'Once', 'Until', 'Though', 'Unless', 'Except', 'Beyond', 'Within', 'Without', 
-    'Between', 'Among', 'Against'
+    'Between', 'Among', 'Against', 'Fixing', 'Do', 'So', 'Vertex', 'API', 'URL', 'UI', 'DB', 'SQL'
   ])
 
   const extractedNames = new Set<string>()
@@ -101,7 +101,7 @@ export async function validateResponse(
   const namesInResponse = extractNames(response)
   const knownNames = new Set([
     memoryPackage.user.name,
-    ...memoryPackage.people.map(p => p.name),
+    ...memoryPackage.people_snapshot.map(p => p.name),
   ])
 
   for (const name of namesInResponse) {

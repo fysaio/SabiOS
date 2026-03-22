@@ -1,8 +1,9 @@
+export const dynamic = 'force-dynamic'
 import { NextResponse } from 'next/server'
 import { generateObject } from 'ai'
 import { google } from '@ai-sdk/google'
 import { z } from 'zod'
-import { componentPrompt } from '@/lib/prompts/component'
+import { COMPONENT_SYSTEM_PROMPT } from '@/lib/prompts/component'
 
 export async function POST(req: Request) {
   try {
@@ -16,7 +17,7 @@ export async function POST(req: Request) {
 
     const { object } = await generateObject({
       model: google('gemini-2.5-flash'),
-      system: componentPrompt,
+      system: COMPONENT_SYSTEM_PROMPT,
       prompt: textContext,
       schema: z.object({
         render_component: z.boolean(),
@@ -45,51 +46,54 @@ export async function POST(req: Request) {
       }),
     })
 
-    const finalComponent = object
-    
-    // Fallback extraction logic for choice cards
-    if (finalComponent.render_component && finalComponent.component_type === 'choice_card') {
-      const options = finalComponent.component_data?.options ?? []
-      
-      // Detect bad options — too long or are questions
-      const hasBadOptions = Array.isArray(options) && options.some((opt: string) => 
-        opt.length > 50 || opt.endsWith('?') || opt.includes('*')
+    let finalComponent = object as any
+    // Block 1 — Clean contaminated options
+    if (finalComponent?.render_component && finalComponent?.component_data?.options) {
+      const options = finalComponent.component_data.options as string[]
+      const contaminated = options.some((opt: string) =>
+        opt.length > 60 ||
+        opt.endsWith('?') ||
+        (sabiResponse && sabiResponse.includes(opt))
       )
-      
-      if (hasBadOptions || !Array.isArray(options) || options.length === 0) {
-        if (!finalComponent.component_data) {
-          finalComponent.component_data = {}
-        }
-        
-        // Extract real options from the AI response
-        // Look for yes/no questions first
-        if (sabiResponse && sabiResponse.includes('?')) {
-          const question = sabiResponse.split('?')[0]
-          
-          // If it's a yes/no question
-          if (question.toLowerCase().includes('are you') || 
-              question.toLowerCase().includes('do you') ||
-              question.toLowerCase().includes('can you') ||
-              question.toLowerCase().includes('will you')) {
-            finalComponent.component_data.options = ['Yes', 'Not yet', 'Need more context']
-          }
-          // If it mentions specific items
-          else {
-            // Extract capitalised proper nouns and task names as options
-            const words = sabiResponse.match(/\b[A-Z][a-z]+(?:\s[A-Z][a-z]+)*/g) ?? []
-            const filtered = words.filter((w: string) => 
-              w.length > 2 && 
-              !['The', 'So', 'And', 'But', 'Or', 'SabiOS'].includes(w)
-            )
-            if (filtered.length >= 2) {
-              finalComponent.component_data.options = filtered.slice(0, 3)
-            } else {
-              finalComponent.component_data.options = ['Yes', 'Not yet', 'Something else']
-            }
-          }
+
+      if (contaminated || options.length === 0) {
+        const lastSentence = (sabiResponse ?? '').split(/[.!]/)
+          .filter((s: string) => s.trim()).pop()?.trim() ?? ''
+        const isYesNo = /^(are|is|do|will|can)\b/i.test(lastSentence) ||
+          lastSentence.toLowerCase().endsWith('first?') ||
+          lastSentence.toLowerCase().endsWith('next?')
+
+        if (isYesNo) {
+          finalComponent.component_data.options = ['Yes — on it', 'Not yet', 'Something came up']
         } else {
-          finalComponent.component_data.options = ['Yes', 'Not yet', 'Something else']
+          // Extract named items from response
+          const named = (sabiResponse ?? '').match(
+            /\b(Vertex AI|Tracy|Dad|Mum|ECO|Theraptly|dissertation|SabiOS|Pastor Lekan|David)\b/g
+          )
+          finalComponent.component_data.options = named && Array.from(new Set(named)).length >= 2
+            ? Array.from(new Set(named)).slice(0, 3) as string[]
+            : ['Yes', 'Not yet', 'Tell me more']
         }
+      }
+    }
+
+    // Block 2 — Force focus_block from keywords even if AI missed it
+    const focusKeywords = ['timer', 'minutes', 'focus', 'lock in', 'block time']
+    const hasFocus = focusKeywords.some(k => lastUserMessage.toLowerCase().includes(k))
+    if (hasFocus && !finalComponent?.render_component) {
+      const durationMatch = lastUserMessage.match(/(\d+)\s*(?:minute|min|mins)/)
+      const taskMatch = lastUserMessage.match(/(?:on|for)\s+([a-zA-Z0-9\s]+?)(?:\s+(?:for|in)\s+\d|$)/i)
+      finalComponent = {
+        render_component: true,
+        component_type: 'focus_block',
+        confidence_check_passed: true,
+        reason: 'Focus keyword detected',
+        component_data: {
+          task_text: taskMatch ? taskMatch[1].trim() : 'Focus task',
+          duration_minutes: durationMatch ? parseInt(durationMatch[1]) : null,
+          title: 'Lock in',
+          options: [],
+        },
       }
     }
 

@@ -72,10 +72,14 @@ export default function WrapPage() {
 
   return (
     <div data-page="wrap" style={{
-      width: '100%', height: '100dvh', minHeight: '100dvh', background: '#FDF8F2',
-      position: 'fixed', inset: 0,
-      display: 'flex', flexDirection: 'column',
-      fontFamily: 'Outfit, sans-serif', overflowY: 'auto',
+      width: '100%',
+      height: '100dvh',
+      background: '#FDF8F2',
+      position: 'fixed',
+      inset: 0,
+      display: 'flex',
+      flexDirection: 'column',
+      fontFamily: 'Outfit, sans-serif',
     }}>
       {/* Warm top glow */}
       <div style={{

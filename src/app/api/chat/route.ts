@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic'
 import { NextResponse } from 'next/server'
 import { createClient } from '@/utils/supabase/server'
 import { cookies } from 'next/headers'
@@ -54,7 +55,7 @@ export async function POST(req: Request) {
     const context = getConversationPrompt({
       user_name: memory.user.name,
       memory_package: JSON.stringify(memory),
-      working_memory: JSON.stringify(memory.working),
+      working_memory: JSON.stringify(memory.today),
       pending_facts: JSON.stringify(pendingFacts),
       current_datetime: new Date().toISOString(),
       calendar_context: JSON.stringify(calendarEvents),

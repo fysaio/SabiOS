@@ -1,6 +1,6 @@
 'use client'
 export const dynamic = 'force-dynamic'
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
 import { useUserStore } from '@/stores/userStore'
 import { useChat, type UIMessage } from '@ai-sdk/react'
 import { TextStreamChatTransport } from 'ai'
@@ -24,7 +24,74 @@ import { ReminderCard } from '@/components/cards/ReminderCard'
 import { UpgradeCard } from '@/components/cards/UpgradeCard'
 import { PartialOnboardingBanner } from '@/components/chat/PartialOnboardingBanner'
 import { ModalSheet } from '@/components/modals/ModalSheet'
+import { MorningBriefing, type BriefingStep } from '@/components/modals/MorningBriefing'
+import { ErrorState } from '@/components/chat/ErrorState'
+
+// Types for Supabase responses
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type WorkingMemory = any
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Task = any
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Person = any
+
+export function buildBriefingSteps(
+  wm: WorkingMemory | null,
+  userData: { name: string | null; streak_count: number } | null,
+  openTasks: Task[] | null,
+  overduePeople: Person[] | null
+): BriefingStep[] {
+  const steps: BriefingStep[] = []
+
+  // Step 1 — Yesterday
+  const completedYesterday = ((wm?.open_tasks as Array<{
+    task: string; status?: string
+  }>) ?? [])
+    .filter(t => t.status === 'done')
+    .map(t => t.task)
+
+  steps.push({
+    type: 'yesterday',
+    title: `Morning ${userData?.name ?? 'Fisayo'}.`,
+    content: wm?.yesterday_summary ?? undefined,
+    items: completedYesterday.length > 0 ? completedYesterday : undefined,
+  })
+
+  // Steps 2+ — One priority + one schedule per high-urgency task (max 2)
+  for (const task of (openTasks ?? []).slice(0, 2)) {
+    steps.push({
+      type: 'priority',
+      title: task.title,
+      content: task.notes ?? task.deadline_raw ?? 'Needs to happen today.',
+    })
+    steps.push({
+      type: 'schedule',
+      taskName: task.title,
+    })
+  }
+
+  // Person step — first overdue contact (max 1)
+  for (const person of (overduePeople ?? []).slice(0, 1)) {
+    steps.push({
+      type: 'person',
+      personName: person.name,
+      personContext: person.pending_action ?? 'You have not been in touch recently.',
+    })
+  }
+
+  // Final — ready step
+  const priorityCount = steps.filter(s => s.type === 'priority').length
+  steps.push({
+    type: 'ready',
+    content: priorityCount > 0
+      ? `${priorityCount} ${priorityCount === 1 ? 'priority' : 'priorities'}. One at a time.`
+      : 'Your day is ready. Take it one thing at a time.',
+  })
+
+  return steps
+}
 import { SingleChoice } from '@/components/modals/SingleChoice'
+import { FocusConfirm } from '@/components/modals/FocusConfirm'
 
 /** Extract plain text from a UIMessage */
 function getMessageText(m: UIMessage): string {
@@ -65,12 +132,61 @@ function ChatContent() {
   const chatMode = storeMessages.length === 0 ? 'morning_briefing' : 'freeform'
   const [showWrapBanner, setShowWrapBanner] = useState(false)
 
+  const [showBriefing, setShowBriefing] = useState(false)
+  const [briefingSteps, setBriefingSteps] = useState<BriefingStep[]>([])
+  const [briefingUserName, setBriefingUserName] = useState('')
+  const [briefingStreak, setBriefingStreak] = useState(0)
+
   useEffect(() => {
     const supabase = createClient()
     supabase.auth.getUser().then(({ data }) => setUser(data?.user ? { id: data.user.id, email: data.user.email ?? undefined } : null))
   }, [])
 
-  const { messages, setMessages, sendMessage, status } = useChat({
+  // On mount — check if briefing should show
+  useEffect(() => {
+    const load = async () => {
+      // Already seen today? Skip.
+      const seenDate = sessionStorage.getItem('briefing_seen_date')
+      const todayDate = new Date().toISOString().split('T')[0]
+      if (seenDate === todayDate) return
+
+      const hour = new Date().getHours()
+      if (hour < 5 || hour >= 12) return // Only morning
+
+      // Build steps from real Supabase data
+      const supabase = createClient()
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
+
+      const [{ data: wm }, { data: userData }, { data: openTasks }, { data: overduePeople }] =
+        await Promise.all([
+          supabase.from('working_memory').select('*').eq('user_id', user.id).single(),
+          supabase.from('users').select('name, streak_count').eq('id', user.id).single(),
+          supabase.from('tasks').select('*').eq('user_id', user.id)
+            .eq('status', 'open').eq('urgency', 'high').limit(2),
+          supabase.from('people').select('*').eq('user_id', user.id)
+            .not('pending_action', 'is', null).limit(1),
+        ])
+
+      // Build the steps array and show the briefing
+      const steps = buildBriefingSteps(wm, userData, openTasks, overduePeople)
+      if (steps.length > 0) {
+        setBriefingSteps(steps)
+        setBriefingUserName(userData?.name ?? '')
+        setBriefingStreak(userData?.streak_count ?? 0)
+        setShowBriefing(true)
+      }
+    }
+    load()
+  }, [])
+
+  const completeBriefing = () => {
+    sessionStorage.setItem('briefing_seen_date', new Date().toISOString().split('T')[0])
+    setShowBriefing(false)
+    sendMessage({ text: "Briefing done. What are we starting with?" })
+  }
+
+  const { messages, setMessages, sendMessage, status, error } = useChat({
     transport: new TextStreamChatTransport({ 
       api: '/api/chat', 
       body: { 
@@ -246,11 +362,6 @@ function ChatContent() {
   const handleComponentDecision = (payload: ComponentPayload, messageId: string) => {
     switch (payload.component_type) {
       case 'focus_block': {
-        if (payload.component_data?.duration_minutes) {
-          console.log(`[Auto-navigating to Focus]: ${payload.component_data.duration_minutes} min`)
-          router.push(`/focus?duration=${payload.component_data.duration_minutes}&task=${encodeURIComponent(payload.component_data?.task_text ?? 'Focus session')}`)
-          return
-        }
         setActiveComponent(payload)
         setComponentsHistory(prev => ({ ...prev, [messageId]: payload }))
         break
@@ -287,6 +398,20 @@ function ChatContent() {
 
   const isModalComponent = (type: string) => ['choice_card', 'focus_block', 'upgrade_card', 'brain_dump'].includes(type)
 
+  const getPlaceholder = useCallback(() => {
+    if (status === 'streaming' || status === 'submitted') return 'SabiOS is thinking...'
+    const lastMsg = messages[messages.length - 1]
+    if (!lastMsg || lastMsg.role !== 'assistant') return 'Say something...'
+
+    const content = getMessageText(lastMsg).toLowerCase()
+    if (content.includes('first?') || content.includes('next?')) return 'Which one first...'
+    if (content.includes('when?') || content.includes('what time')) return 'What time...'
+    if (content.includes('talk to me') || content.includes('how did')) return 'Just talk...'
+    if (content.includes('what are we starting')) return 'What are we starting with...'
+    if (content.endsWith('?')) return 'Yes / Not yet...'
+    return 'Say something...'
+  }, [messages, status])
+
   return (
     <PhoneFrame>
       <div style={{
@@ -298,7 +423,6 @@ function ChatContent() {
         display: 'flex',
         flexDirection: 'column',
         fontFamily: 'Outfit, sans-serif',
-        overflowY: 'hidden',
       }}>
         <StatusBar />
         
@@ -390,6 +514,7 @@ function ChatContent() {
               </div>
             )
           })}
+          {error && <ErrorState onRetry={() => window.location.reload()} />}
           {isStreaming && <TypingIndicator />}
         </div>
 
@@ -406,16 +531,11 @@ function ChatContent() {
             />
           )}
           {activeComponent?.component_type === 'focus_block' && (
-            <SingleChoice 
-              title="How long do you need?"
-              options={['25 Minutes', '45 Minutes', '60 Minutes', '90 Minutes', 'Cancel']}
-              onSelect={(opt: string) => {
-                if (opt === 'Cancel') handleComponentResponse("Nevermind, I won't focus right now.")
-                else {
-                  const mins = parseInt(opt)
-                  window.location.href = `/focus?task=${encodeURIComponent(activeComponent.component_data?.task_text || 'Focus session')}&duration=${mins}`
-                }
-              }}
+            <FocusConfirm
+              taskName={activeComponent.component_data?.task_text ?? 'Focus session'}
+              duration={activeComponent.component_data?.duration_minutes ?? 25}
+              context={activeComponent.component_data?.subtitle}
+              onDismiss={() => setActiveComponent(null)}
             />
           )}
           {activeComponent?.component_type === 'brain_dump' && (
@@ -445,8 +565,16 @@ function ChatContent() {
           }
 
           sendMessage({ text })
-        }} disabled={isStreaming || !!activeComponent} />
+        }} disabled={isStreaming || !!activeComponent} placeholder={getPlaceholder()} />
         <TabBar />
+
+        <MorningBriefing 
+          open={showBriefing} 
+          steps={briefingSteps} 
+          userName={briefingUserName} 
+          streakCount={briefingStreak} 
+          onComplete={completeBriefing} 
+        />
       </div>
     </PhoneFrame>
   )

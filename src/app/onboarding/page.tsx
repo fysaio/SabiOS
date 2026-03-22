@@ -32,27 +32,41 @@ export default function OnboardingPage() {
   
   const [categories, setCategories] = useState(ONBOARDING_CATEGORIES)
   const [unlocked, setUnlocked] = useState(false)
+  const [showProgressReveal, setShowProgressReveal] = useState(false)
   const progress = calculateProgress(categories)
 
   // Fetch saved progress on mount
   useEffect(() => {
-    const supabase = createClient()
-    supabase.auth.getUser().then(({ data }) => {
-      if (data?.user) {
-        supabase.from('users').select('onboarding_progress').eq('id', data.user.id).single()
-          .then(({ data: userRow, error }) => {
-            if (!error && userRow?.onboarding_progress) {
-               const savedKeys = userRow.onboarding_progress as string[]
-               if (Array.isArray(savedKeys)) {
-                 setCategories(prev => prev.map(cat => ({
-                   ...cat,
-                   filled: cat.filled || savedKeys.includes(cat.key)
-                 })))
-               }
-            }
-          })
+    const checkResume = async () => {
+      const supabase = createClient()
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
+
+      const { data: userRow } = await supabase.from('users').select('onboarding_progress').eq('id', user.id).single()
+      if (userRow?.onboarding_progress) {
+        const savedKeys = userRow.onboarding_progress as string[]
+        if (Array.isArray(savedKeys)) {
+          const newCats = categories.map(cat => ({
+            ...cat,
+            filled: cat.filled || savedKeys.includes(cat.key)
+          }))
+          setCategories(newCats)
+          
+          const score = calculateProgress(newCats)
+          if (score >= 10 && score < 80) {
+            setMessages([{
+              id: '0', role: 'assistant',
+              parts: [{ type: 'text', text: `Welcome back. We got partway through last time — I know a bit about you but not everything yet. Want to keep going or jump straight in?` }]
+            }])
+          } else if (score >= 80) {
+            setUnlocked(true)
+            setShowProgressReveal(true)
+          }
+        }
       }
-    })
+    }
+    checkResume()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const updateProgress = async (filledKeys: string[]) => {
@@ -98,17 +112,14 @@ export default function OnboardingPage() {
 
   const { messages, setMessages, sendMessage, status } = useChat({
     transport: new TextStreamChatTransport({ api: '/api/chat', body: { mode: 'onboarding' } }),
-    messages: [{ id: '1', role: 'assistant' as const, parts: [{ type: 'text', text: "Hey. I'm SabiOS. What should I call you?" }] }]
+    messages: [{ id: '1', role: 'assistant', parts: [{ type: 'text', text: "Hey. I'm SabiOS. What should I call you?" }] }]
   })
 
   // When progress hits 80, unlock but do not force close
   useEffect(() => {
     if (progress >= 80 && !unlocked) {
       setUnlocked(true)
-      const nudge = getUnlockMessage(progress, categories)
-      if (nudge) {
-        setMessages((prev) => [...prev, { id: 'unlock-' + Date.now(), role: 'assistant', parts: [{ type: 'text', text: nudge }] }])
-      }
+      setTimeout(() => setShowProgressReveal(true), 1200)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [progress, unlocked]) // excluding categories and append to prevent loops
@@ -154,7 +165,7 @@ export default function OnboardingPage() {
         flexDirection: 'column',
         fontFamily: 'Outfit, sans-serif',
       }}>
-        <StatusBar showProgress progressValue={progress} />
+        <StatusBar showProgress={showProgressReveal} progressValue={progress} />
         
         <div 
           ref={scrollRef} 
@@ -251,7 +262,14 @@ export default function OnboardingPage() {
           </motion.div>
         ) : (
           <InputBar 
-            onSend={(text: string) => sendMessage({ text })} 
+            onSend={(text: string) => {
+              sendMessage({ text })
+              fetch('/api/component', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ messages: [...messages, { role: 'user', parts: [{ type: 'text', text }] }], mode: 'onboarding' })
+              }).catch(() => {})
+            }} 
             disabled={isStreaming} 
           />
         )}
