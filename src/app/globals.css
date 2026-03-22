@@ -57,6 +57,11 @@ body {
   }
 }
 
+/* Ensure wrap page body background matches */
+body:has([data-page="wrap"]) {
+  background: #FDF8F2 !important;
+}
+
 /* Reusable utility classes */
 .font-mono { font-family: 'DM Mono', monospace; }
 
