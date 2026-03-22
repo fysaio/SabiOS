@@ -1,95 +1,287 @@
 'use client'
-import { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
-import { PhoneFrame } from '@/components/layout/PhoneFrame'
+import { useRouter } from 'next/navigation'
+import { createBrowserClient } from '@supabase/ssr'
+import { StatusBar } from '@/components/layout/StatusBar'
 import { TabBar } from '@/components/layout/TabBar'
-import { MemoryPackage } from '@/types/memory'
+import { StreakDots } from '@/components/ui/StreakDots'
+
+interface AboutData {
+  profile:       Record<string, string | boolean | null>
+  lifeAreas:     Array<{ name: string; category: string }>
+  people:        Array<{ name: string; relationship_type: string | null; pending_action: string | null }>
+  habits:        Array<{ habit: string; streak: number }>
+  plan:          string
+  streakCount:   number
+  peopleLimit:   number
+  habitLimit:    number
+  peopleUsed:    number
+  habitsUsed:    number
+  memoryDays:    number
+}
+
+function SkeletonRow() {
+  return (
+    <div style={{
+      display: 'flex', justifyContent: 'space-between',
+      alignItems: 'center', padding: '9px 0',
+      borderBottom: '1px solid var(--st-l)',
+    }}>
+      <motion.div
+        animate={{ opacity: [0.4, 0.8, 0.4] }}
+        transition={{ duration: 1.5, repeat: Infinity }}
+        style={{ width: 80, height: 12, background: 'var(--bd)', borderRadius: 6 }}
+      />
+      <motion.div
+        animate={{ opacity: [0.4, 0.8, 0.4] }}
+        transition={{ duration: 1.5, repeat: Infinity, delay: 0.2 }}
+        style={{ width: 120, height: 12, background: 'var(--bd)', borderRadius: 6 }}
+      />
+    </div>
+  )
+}
+
+function SectionHead({ label }: { label: string }) {
+  return (
+    <p style={{
+      fontFamily: 'DM Mono, monospace',
+      fontSize: 9, fontWeight: 500,
+      color: 'var(--bl)', letterSpacing: '2px',
+      textTransform: 'uppercase', marginBottom: 10,
+    }}>
+      {label}
+    </p>
+  )
+}
+
+function DataRow({ label, value, last = false }: { label: string; value: string; last?: boolean }) {
+  return (
+    <div style={{
+      display: 'flex', justifyContent: 'space-between',
+      alignItems: 'flex-start', padding: '9px 0',
+      borderBottom: last ? 'none' : '1px solid var(--st-l)',
+    }}>
+      <span style={{ fontSize: 12, color: 'var(--st)', fontWeight: 500 }}>{label}</span>
+      <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ch)', textAlign: 'right', maxWidth: '58%' }}>{value}</span>
+    </div>
+  )
+}
+
+const CATEGORY_LABELS: Record<string, string> = {
+  school: 'School', startup: 'Startup', work: 'Work',
+  ministry: 'Ministry', church: 'Church', family: 'Family',
+  health: 'Health', finance: 'Finance', personal: 'Personal',
+  relationships: 'Relationships',
+}
 
 export default function AboutPage() {
-  const [memory, setMemory] = useState<MemoryPackage | null>(null)
+  const router = useRouter()
+  const [data, setData] = useState<AboutData | null>(null)
   const [loading, setLoading] = useState(true)
 
+  const supabase = createBrowserClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  )
+
   useEffect(() => {
-    fetch('/api/memory')
-      .then(res => res.json())
-      .then(data => {
-        setMemory(data)
-        setLoading(false)
+    const load = async () => {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
+
+      const [
+        { data: profile },
+        { data: lifeAreas },
+        { data: people },
+        { data: wm },
+        { data: userData },
+      ] = await Promise.all([
+        supabase.from('core_profiles').select('*').eq('user_id', user.id).single(),
+        supabase.from('life_areas').select('name, category').eq('user_id', user.id).eq('is_active', true),
+        supabase.from('people').select('name, relationship_type, pending_action').eq('user_id', user.id).eq('is_active', true),
+        supabase.from('working_memory').select('active_habits').eq('user_id', user.id).single(),
+        supabase.from('users').select('plan, streak_count, people_limit, habit_limit').eq('id', user.id).single(),
+      ])
+
+      const habits = (wm?.active_habits as Array<{ habit: string; streak: number }>) ?? []
+
+      setData({
+        profile: profile ?? {},
+        lifeAreas: lifeAreas ?? [],
+        people: people ?? [],
+        habits,
+        plan: userData?.plan ?? 'free',
+        streakCount: userData?.streak_count ?? 0,
+        peopleLimit: userData?.people_limit ?? 5,
+        habitLimit: userData?.habit_limit ?? 1,
+        peopleUsed: (people ?? []).length,
+        habitsUsed: habits.length,
+        memoryDays: userData?.plan === 'pro' ? 365 : 30,
       })
-      .catch(console.error)
+      setLoading(false)
+    }
+    load()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Flatten the complex nested MemoryPackage into simple key-Value pairs for the sleek UI
-  const formatMemoryDump = () => {
-    if (!memory) return {}
-    
-    return {
-      "Identity": memory.user.name,
-      "Location": memory.user.location || 'Not set',
-      "Life Stage": memory.user.life_stage || 'Unknown',
-      "Communication Style": memory.user.communication_style || 'Not set',
-      "Primary Goal": memory.user.primary_goal || 'Not set',
-      "Primary Pain Point": memory.user.primary_pain_point || 'Not set',
-      "Emotional Baseline": memory.working?.emotional_baseline || 'Neutral',
-      "Life Areas": memory.life_areas.map((la: { name: string }) => la.name).join(', ') || 'None explicitly tracked',
-      "People Tracked": memory.people.map((p: { name: string; relationship_type: string | null }) => `${p.name} (${p.relationship_type || 'unknown'})`).join('\n') || 'None yet',
-      "Week Priorities": memory.working?.week_priorities?.join('\n') || 'None set',
-      "Streak": `${memory.streak_count} day${memory.streak_count !== 1 ? 's' : ''}`
-    }
-  }
-
-  const memoryDump = formatMemoryDump()
+  const limits = data ? [
+    { label: 'People tracked', used: data.peopleUsed, total: data.peopleLimit, unit: '' },
+    { label: 'Habits tracked', used: data.habitsUsed, total: data.habitLimit, unit: '' },
+    { label: 'Memory depth', used: 28, total: data.plan === 'pro' ? 365 : 30, unit: ' days' },
+  ] : []
 
   return (
-    <PhoneFrame>
-      <div style={{ display: 'flex', flexDirection: 'column', height: '100dvh' }}>
-        
-        <div style={{ flex: 1, padding: '40px 24px', overflowY: 'auto' }}>
-          <motion.h1 
-            initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}
-            style={{ fontSize: 32, fontWeight: 900, color: 'var(--ch)', letterSpacing: '-1px', marginBottom: 8 }}
-          >
-            What I Know <br/>About You
-          </motion.h1>
-          <motion.p 
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.1 }}
-            style={{ fontSize: 15, color: 'var(--mid)', lineHeight: 1.6, marginBottom: 32 }}
-          >
-            This is your live memory package. Everything I use to give you context comes from here. 
-            If something is wrong, just tell me in the chat.
-          </motion.p>
+    <div style={{
+      width: '100%', height: '100dvh', background: 'var(--ww)',
+      display: 'flex', flexDirection: 'column', fontFamily: 'Outfit, sans-serif',
+    }}>
+      <StatusBar />
+      <TabBar />
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            {loading ? (
-              <p style={{ color: 'var(--mu)', textAlign: 'center', marginTop: 40, fontFamily: 'Outfit' }}>Assembling memory...</p>
-            ) : Object.entries(memoryDump).map(([key, val], i) => (
-              <motion.div 
-                key={key}
-                initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.2 + i * 0.05 }}
-                style={{
-                  background: 'var(--sf)', border: '1px solid var(--bd)',
-                  borderRadius: 16, padding: '16px 20px'
-                }}
-              >
-                <p style={{ 
-                  fontFamily: 'DM Mono, monospace', fontSize: 10, fontWeight: 500, 
-                  color: 'var(--tc)', letterSpacing: '1px', textTransform: 'uppercase', 
-                  marginBottom: 8 
+      <motion.div
+        initial={{ opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, ease: [0.4, 0, 0.2, 1] }}
+        style={{ flex: 1, overflowY: 'auto', padding: '16px 20px 40px' }}
+      >
+        {/* Plan row */}
+        <motion.div
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.04 }}
+          style={{
+            display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+            padding: '10px 0', borderBottom: '1px solid var(--bd)', marginBottom: 24,
+          }}
+        >
+          <span style={{ fontSize: 12, color: 'var(--st)', fontWeight: 500 }}>Your plan</span>
+          <span>
+            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--mid)' }}>
+              {loading ? '...' : data?.plan === 'pro' ? 'Pro' : 'Free'}&nbsp;
+            </span>
+            <span onClick={() => router.push('/upgrade')} style={{ fontSize: 12, fontWeight: 700, color: 'var(--tc)', cursor: 'pointer' }}>
+              → Upgrade
+            </span>
+          </span>
+        </motion.div>
+
+        {/* Life Areas */}
+        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 }} style={{ marginBottom: 28 }}>
+          <SectionHead label="Life areas" />
+          {loading ? (
+            Array.from({ length: 3 }, (_, i) => <SkeletonRow key={i} />)
+          ) : data?.lifeAreas.length === 0 ? (
+            <p style={{ fontSize: 12, color: 'var(--st)', fontStyle: 'italic' }}>Tell me in chat and I&apos;ll add these</p>
+          ) : (
+            data?.lifeAreas.map((area, i) => (
+              <motion.div key={i} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.08 + i * 0.06 }}>
+                <DataRow label={CATEGORY_LABELS[area.category] ?? area.category} value={area.name} last={i === (data?.lifeAreas.length ?? 0) - 1} />
+              </motion.div>
+            ))
+          )}
+        </motion.div>
+
+        {/* Key People */}
+        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.14 }} style={{ marginBottom: 28 }}>
+          <SectionHead label="Key people" />
+          {loading ? (
+            Array.from({ length: 3 }, (_, i) => (
+              <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '9px 0', borderBottom: '1px solid var(--st-l)' }}>
+                <motion.div animate={{ opacity: [0.4, 0.8, 0.4] }} transition={{ duration: 1.5, repeat: Infinity }} style={{ width: 34, height: 34, borderRadius: '50%', background: 'var(--bd)' }} />
+                <motion.div animate={{ opacity: [0.4, 0.8, 0.4] }} transition={{ duration: 1.5, repeat: Infinity, delay: 0.2 }} style={{ width: 100, height: 12, background: 'var(--bd)', borderRadius: 6 }} />
+              </div>
+            ))
+          ) : data?.people.length === 0 ? (
+            <p style={{ fontSize: 12, color: 'var(--st)', fontStyle: 'italic' }}>Tell me in chat and I&apos;ll add these</p>
+          ) : (
+            data?.people.map((p, i) => {
+              const isEven = p.name.charCodeAt(0) % 2 === 0
+              return (
+                <motion.div key={i} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.14 + i * 0.06 }} style={{
+                  display: 'flex', alignItems: 'center', gap: 12, padding: '9px 0',
+                  borderBottom: i < (data?.people.length ?? 0) - 1 ? '1px solid var(--st-l)' : 'none',
                 }}>
-                  {key}
-                </p>
-                <p style={{ fontSize: 15, color: 'var(--ch)', fontWeight: 500, whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>
-                  {val as string}
-                </p>
+                  <div style={{
+                    width: 34, height: 34, borderRadius: '50%', flexShrink: 0,
+                    background: isEven ? 'var(--tc-l)' : 'var(--bl-l)',
+                    color: isEven ? 'var(--tc)' : 'var(--bl)',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    fontSize: 13, fontWeight: 700,
+                  }}>
+                    {p.name.charAt(0)}
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--ch)', margin: 0 }}>{p.name}</p>
+                    <p style={{ fontSize: 11, color: 'var(--st)', margin: 0 }}>{p.pending_action ?? p.relationship_type ?? ''}</p>
+                  </div>
+                </motion.div>
+              )
+            })
+          )}
+        </motion.div>
+
+        {/* Daily Rhythm */}
+        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} style={{ marginBottom: 28 }}>
+          <SectionHead label="Daily rhythm" />
+          {loading ? (
+            Array.from({ length: 3 }, (_, i) => <SkeletonRow key={i} />)
+          ) : (
+            <>
+              <DataRow label="Wake time" value={String(data?.profile?.wake_time ?? 'Around 7am')} />
+              <DataRow label="Best hours" value="Morning — 9am to 12pm" />
+              <DataRow label="Morning style" value={String(data?.profile?.morning_style ?? '—')} last />
+            </>
+          )}
+        </motion.div>
+
+        {/* Tracked Habits */}
+        {(loading || (data?.habits.length ?? 0) > 0) && (
+          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.24 }} style={{ marginBottom: 28 }}>
+            <SectionHead label="Tracked habits" />
+            {loading ? <SkeletonRow /> : data?.habits.map((h, i) => (
+              <motion.div key={i} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.24 + i * 0.06 }}
+                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '9px 0', borderBottom: i < (data?.habits.length ?? 0) - 1 ? '1px solid var(--st-l)' : 'none' }}>
+                <span style={{ fontSize: 12, color: 'var(--st)', fontWeight: 500 }}>{h.habit}</span>
+                <StreakDots count={h.streak} size="sm" showLabel />
               </motion.div>
             ))}
-          </div>
+          </motion.div>
+        )}
 
-        </div>
+        {/* Plan Limits */}
+        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}
+          style={{ background: 'var(--st-l)', borderRadius: 18, padding: '18px', marginBottom: 24 }}>
+          {loading ? (
+            Array.from({ length: 3 }, (_, i) => <div key={i} style={{ marginBottom: i < 2 ? 14 : 0 }}><SkeletonRow /></div>)
+          ) : (
+            limits.map((lim, i) => {
+              const pct = Math.min((lim.used / lim.total) * 100, 100)
+              const atMax = lim.used >= lim.total
+              return (
+                <div key={lim.label} style={{ marginBottom: i < limits.length - 1 ? 14 : 0 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+                    <span style={{ fontSize: 11, color: 'var(--mid)', fontWeight: 500 }}>{lim.label}</span>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--ch)' }}>{lim.used} of {lim.total}{lim.unit}</span>
+                  </div>
+                  <div style={{ height: 4, background: 'var(--bd)', borderRadius: 2, overflow: 'hidden' }}>
+                    <motion.div initial={{ width: 0 }} animate={{ width: `${pct}%` }}
+                      transition={{ delay: 0.34 + i * 0.08, duration: 0.6, ease: [0.4, 0, 0.2, 1] }}
+                      style={{ height: '100%', borderRadius: 2, background: atMax ? 'var(--red)' : 'var(--tc)' }} />
+                  </div>
+                </div>
+              )
+            })
+          )}
+          <p onClick={() => router.push('/upgrade')} style={{ fontSize: 12, fontWeight: 700, color: 'var(--tc)', textAlign: 'center', marginTop: 16, cursor: 'pointer' }}>
+            Upgrade to Pro for unlimited →
+          </p>
+        </motion.div>
 
-        <TabBar />
-      </div>
-    </PhoneFrame>
+        <p style={{ fontSize: 11, color: 'var(--st)', textAlign: 'center', lineHeight: 1.7 }}>
+          If anything here is wrong,<br />just tell me in chat and I&apos;ll update it.
+        </p>
+      </motion.div>
+    </div>
   )
 }

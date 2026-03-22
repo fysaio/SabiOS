@@ -18,6 +18,8 @@ import { Suspense } from 'react'
 import { TaskCard } from '@/components/cards/TaskCard'
 import { PeoplePing } from '@/components/cards/PeoplePing'
 import { BrainDump } from '@/components/cards/BrainDump'
+import { ReminderCard } from '@/components/cards/ReminderCard'
+import { UpgradeCard } from '@/components/cards/UpgradeCard'
 import { PartialOnboardingBanner } from '@/components/chat/PartialOnboardingBanner'
 import { ModalSheet } from '@/components/modals/ModalSheet'
 import { SingleChoice } from '@/components/modals/SingleChoice'
@@ -40,8 +42,9 @@ function ChatContent() {
   const authRef = useRef(supabase.auth)
   const [user, setUser] = useState<{ id: string; email?: string } | null>(null)
   
-  const [activeComponent, setActiveComponent] = useState<{ component_type: string; component_data?: { title?: string; subtitle?: string; action_label?: string; options?: string[]; duration_minutes?: number; task_text?: string; } } | null>(null)
-  const [componentsHistory, setComponentsHistory] = useState<Record<string, { component_type: string; component_data?: { title?: string; subtitle?: string; action_label?: string; options?: string[]; duration_minutes?: number; task_text?: string; } }>>({})
+  type ComponentData = { title?: string; subtitle?: string; action_label?: string; options?: string[]; duration_minutes?: number; task_text?: string; task_urgency?: string; suggested_time?: string; person_name?: string; upgrade_feature?: string; current_usage?: string; [key: string]: unknown }
+  const [activeComponent, setActiveComponent] = useState<{ component_type: string; component_data?: ComponentData } | null>(null)
+  const [componentsHistory, setComponentsHistory] = useState<Record<string, { component_type: string; component_data?: ComponentData }>>({})
 
   // Store the concurrent fetch promise during the stream
   const pendingComponentPromise = useRef<Promise<{ 
@@ -60,6 +63,7 @@ function ChatContent() {
   const [briefingStep, setBriefingStep] = useState(0)
   const briefingTotal = 3
   const chatMode = storeMessages.length === 0 ? 'morning_briefing' : 'freeform'
+  const [showWrapBanner, setShowWrapBanner] = useState(false)
 
   useEffect(() => {
     authRef.current.getUser().then(({ data }) => setUser(data?.user ? { id: data.user.id, email: data.user.email ?? undefined } : null))
@@ -124,8 +128,9 @@ function ChatContent() {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
-                message: lastUserText + '\n\nAI RESPONSE: ' + text,
-                userId: user.id
+                message: lastUserText,
+                userId: user.id,
+                sabiResponse: text
               })
             })
             const fallbackData = await fallbackRes.json()
@@ -194,6 +199,15 @@ function ChatContent() {
               setStoreMessages(history)
             }
           }
+          
+          // Check evening wrap status
+          const hour = new Date().getHours()
+          if (hour >= 20 && !sessionStorage.getItem('wrap_banner_dismissed')) {
+            const { data: conv } = await supabase.from('conversations').select('wrap_completed').eq('user_id', data.user.id).eq('date_label', 'today-conversation').single()
+            if (conv && !conv.wrap_completed) {
+              setShowWrapBanner(true)
+            }
+          }
         } catch (e) {
           console.error(e)
         }
@@ -217,12 +231,14 @@ function ChatContent() {
   }, [messages, isStreaming, activeComponent])
 
   const handleComponentResponse = (responseString: string) => {
-    console.log(`6. [User Handled Widget]: "${responseString}"`)
     setActiveComponent(null)
-    sendMessage({ text: responseString })
+    if (responseString) {
+      console.log(`6. [User Handled Widget]: "${responseString}"`)
+      sendMessage({ text: responseString })
+    }
   }
 
-  type ComponentPayload = { component_type: string; component_data?: { title?: string; subtitle?: string; action_label?: string; options?: string[]; duration_minutes?: number; task_text?: string; } }
+  type ComponentPayload = { component_type: string; component_data?: ComponentData }
 
   /** Handle a component decision — auto-navigate for focus_block with known duration */
   const handleComponentDecision = (payload: ComponentPayload, messageId: string) => {
@@ -237,7 +253,10 @@ function ChatContent() {
         setComponentsHistory(prev => ({ ...prev, [messageId]: payload }))
         break
       }
-      case 'people_ping': {
+      case 'people_ping':
+      case 'task_drop':
+      case 'reminder_confirm':
+      case 'upgrade_card': {
         // Render inline, not as modal
         setComponentsHistory(prev => ({ ...prev, [messageId]: payload }))
         break
@@ -248,7 +267,6 @@ function ChatContent() {
       }
       case 'brain_dump':
       case 'choice_card':
-      case 'upgrade_card':
       default: {
         setActiveComponent(payload)
         setComponentsHistory(prev => ({ ...prev, [messageId]: payload }))
@@ -269,6 +287,27 @@ function ChatContent() {
         <StatusBar />
         
         <div ref={scrollRef} style={{ flex: 1, padding: '18px 20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {showWrapBanner && messages.filter(m => m.role === 'user').length >= 3 && (
+            <div style={{
+              background: 'var(--tc-l)', border: '1px solid var(--tc-m)', borderRadius: 12,
+              padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+              marginBottom: 8
+            }}>
+              <span onClick={() => router.push('/wrap')} style={{ fontSize: 13, fontWeight: 700, color: 'var(--tc)', cursor: 'pointer' }}>
+                Ready to close the day? →
+              </span>
+              <button 
+                onClick={() => {
+                  setShowWrapBanner(false)
+                  sessionStorage.setItem('wrap_banner_dismissed', '1')
+                }}
+                style={{ background: 'none', border: 'none', color: 'var(--tc)', fontSize: 16, cursor: 'pointer', padding: '0 4px' }}
+              >
+                ×
+              </button>
+            </div>
+          )}
+
           <Suspense fallback={null}>
             <PartialOnboardingBanner />
           </Suspense>
@@ -291,20 +330,37 @@ function ChatContent() {
                 
                 {historyWidget && historyWidget.component_type === 'task_drop' && (
                   <TaskCard 
-                    title={historyWidget.component_data?.title || 'Action Item'}
-                    subtitle={historyWidget.component_data?.subtitle || ''}
-                    pillLabel={historyWidget.component_data?.action_label || 'Handle it'}
+                    taskText={historyWidget.component_data?.task_text || historyWidget.component_data?.title || 'Action Item'}
+                    urgency={historyWidget.component_data?.task_urgency || 'medium'}
+                    onAdd={() => handleComponentResponse(`Added: ${historyWidget.component_data?.task_text || historyWidget.component_data?.title}`)}
+                    onIgnore={() => handleComponentResponse('')}
                     delay={0.1}
                   />
                 )}
                 {historyWidget && historyWidget.component_type === 'reminder_confirm' && (
-                  <TaskCard 
-                    title={historyWidget.component_data?.title || 'Reminder'}
-                    subtitle={historyWidget.component_data?.subtitle || ''}
-                    pillLabel={historyWidget.component_data?.action_label || 'Set'}
+                  <ReminderCard 
+                    action={historyWidget.component_data?.task_text || historyWidget.component_data?.title || 'Reminder'}
+                    suggestedTime={historyWidget.component_data?.suggested_time || 'Later'}
+                    personName={historyWidget.component_data?.person_name}
+                    onConfirm={(t: string) => handleComponentResponse(`Set reminder for ${t}`)}
+                    onDismiss={() => handleComponentResponse('')}
                     delay={0.1}
                   />
                 )}
+                {historyWidget && historyWidget.component_type === 'upgrade_card' && (() => {
+                  if (typeof window !== 'undefined') {
+                    const hiddenUntil = localStorage.getItem('upgrade_dismissed_until')
+                    if (hiddenUntil && parseInt(hiddenUntil, 10) > Date.now()) return null
+                  }
+                  return (
+                    <UpgradeCard 
+                      featureHit={historyWidget.component_data?.upgrade_feature || 'use a Pro feature'}
+                      currentUsage={historyWidget.component_data?.current_usage || 'Limit reached'}
+                      onDismiss={() => handleComponentResponse('')}
+                      delay={0.1}
+                    />
+                  )
+                })()}
                 {historyWidget && historyWidget.component_type === 'people_ping' && (
                   <PeoplePing
                     name={historyWidget.component_data?.title || 'Someone'}

@@ -1,40 +1,46 @@
 'use client'
+import { useState } from 'react'
 import { motion } from 'framer-motion'
 
-type PillVariant = 'tc' | 'bl' | 'green'
-
-const PILL: Record<PillVariant, { bg: string; color: string; border: string }> = {
-  tc:    { bg: 'var(--tc-l)',    color: 'var(--tc)',   border: 'var(--tc-m)'   },
-  bl:    { bg: 'var(--bl-l)',    color: 'var(--bl)',   border: 'var(--bl-m)'   },
-  green: { bg: 'var(--green-l)', color: 'var(--green)',border: '#A8D8B8'        },
-}
-
 interface TaskCardProps {
-  eyebrow?: string
-  eyebrowVariant?: PillVariant
-  title: string
-  subtitle?: string
-  pillLabel?: string
-  pillVariant?: PillVariant
-  onPillClick?: () => void
+  taskText: string
+  urgency?: 'high' | 'medium' | 'low' | string
+  onAdd: () => void
+  onIgnore: () => void
   delay?: number
 }
 
+const URGENCY: Record<string, { bg: string; color: string; label: string }> = {
+  high:   { bg: 'var(--red-l)',   color: 'var(--red)',   label: 'High priority' },
+  medium: { bg: 'var(--amber-l)', color: 'var(--amber)', label: 'Medium priority' },
+  low:    { bg: 'var(--green-l)', color: 'var(--green)', label: 'Low priority' },
+}
+
 export function TaskCard({
-  eyebrow,
-  eyebrowVariant = 'tc',
-  title,
-  subtitle,
-  pillLabel,
-  pillVariant = 'tc',
-  onPillClick,
+  taskText,
+  urgency = 'medium',
+  onAdd,
+  onIgnore,
   delay = 0,
 }: TaskCardProps) {
-  const pill = PILL[pillVariant]
+  const [adding, setAdding] = useState(false)
+  const u = URGENCY[urgency] || URGENCY['medium']
+
+  const handleAdd = async () => {
+    setAdding(true)
+    await fetch('/api/memory/update', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ additions: [{ task: taskText, urgency }] }),
+    })
+    setTimeout(onAdd, 300)
+  }
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 10, scale: 0.97 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.95 }}
       transition={{ type: 'spring', stiffness: 300, damping: 24, delay }}
       style={{
         background: 'var(--sf)',
@@ -44,50 +50,64 @@ export function TaskCard({
         boxShadow: '0 1px 6px rgba(26,22,16,.06)',
       }}
     >
-      {eyebrow && (
-        <p style={{
-          fontFamily: 'DM Mono, monospace',
-          fontSize: 9, fontWeight: 500,
-          color: PILL[eyebrowVariant].color,
-          letterSpacing: '1.8px', textTransform: 'uppercase',
-          marginBottom: 6,
-        }}>
-          {eyebrow}
-        </p>
-      )}
+      <p style={{
+        fontFamily: 'DM Mono, monospace',
+        fontSize: 9, fontWeight: 500,
+        color: 'var(--tc)',
+        letterSpacing: '1.8px', textTransform: 'uppercase',
+        marginBottom: 8,
+      }}>
+        ADD TO LIST
+      </p>
 
       <p style={{
         fontSize: 16, fontWeight: 700,
-        color: 'var(--ch)', marginBottom: subtitle ? 4 : 0,
+        color: 'var(--ch)', marginBottom: 8,
         letterSpacing: '-0.3px',
       }}>
-        {title}
+        {taskText}
       </p>
 
-      {subtitle && (
-        <p style={{ fontSize: 12, color: 'var(--mid)', lineHeight: 1.55 }}>
-          {subtitle}
-        </p>
-      )}
+      <div style={{
+        display: 'inline-flex', alignItems: 'center',
+        padding: '4px 10px', borderRadius: 100,
+        background: u.bg, marginBottom: 16,
+      }}>
+        <span style={{ fontSize: 11, fontWeight: 700, color: u.color }}>
+          {u.label}
+        </span>
+      </div>
 
-      {pillLabel && (
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <motion.button
-          whileTap={{ scale: 0.94 }}
-          onClick={onPillClick}
+          whileTap={{ scale: 0.95 }}
+          onClick={handleAdd}
+          disabled={adding}
           style={{
-            marginTop: 12,
             display: 'inline-flex', alignItems: 'center',
-            padding: '6px 15px', borderRadius: 100,
-            background: pill.bg, color: pill.color,
-            border: `1px solid ${pill.border}`,
-            fontSize: 11, fontWeight: 700,
-            fontFamily: 'Outfit, sans-serif', cursor: 'pointer',
-            letterSpacing: '0.2px',
+            padding: '8px 16px', borderRadius: 100,
+            background: 'var(--tc)', color: 'white',
+            border: 'none',
+            fontSize: 12, fontWeight: 700,
+            fontFamily: 'Outfit, sans-serif', cursor: adding ? 'default' : 'pointer',
           }}
         >
-          {pillLabel}
+          {adding ? 'Adding...' : 'Add task'}
         </motion.button>
-      )}
+        <button
+          onClick={onIgnore}
+          style={{
+            display: 'inline-flex', alignItems: 'center',
+            padding: '8px 16px', borderRadius: 100,
+            background: 'var(--st-l)', color: 'var(--st)',
+            border: 'none',
+            fontSize: 12, fontWeight: 700,
+            fontFamily: 'Outfit, sans-serif', cursor: 'pointer',
+          }}
+        >
+          Ignore
+        </button>
+      </div>
     </motion.div>
   )
 }

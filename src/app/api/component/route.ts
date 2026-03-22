@@ -7,15 +7,16 @@ import { buildMemoryPackage } from '@/lib/memory/assembler'
 
 export async function POST(req: Request) {
   try {
-    const { message, userId } = await req.json()
+    const { message, userId, sabiResponse } = await req.json()
 
     // Pass everything to Gemini to decide if we pop a UI card
     const memory = await buildMemoryPackage(userId)
+    const promptText = `USER MESSAGE: "${message}"\nMEMORY: ${JSON.stringify(memory)}${sabiResponse ? `\nSABI RESPONSE: "${sabiResponse}"` : ''}`
 
     const { object } = await generateObject({
       model: getGeminiModel(),
       system: componentPrompt,
-      prompt: `USER MESSAGE: "${message}"\nMEMORY: ${JSON.stringify(memory)}`,
+      prompt: promptText,
       schema: z.object({
         render_component: z.boolean(),
         component_type: z.enum([
@@ -43,7 +44,32 @@ export async function POST(req: Request) {
       }),
     })
 
-    return NextResponse.json({ component: object })
+    const finalComponent = object
+    if (finalComponent.component_type === 'choice_card' && sabiResponse) {
+      const opts = finalComponent.component_data?.options || []
+      const isGeneric = opts.length === 0 || (opts.length <= 2 && opts.some(o => ['yes', 'no'].includes(o.toLowerCase())))
+      if (isGeneric) {
+        // Simple extraction: split by commas, "or", or newlines
+        const cleaned = sabiResponse.replace(/[?.!]/g, '')
+        let extracted: string[] = []
+        if (cleaned.includes('\n')) {
+          extracted = cleaned.split('\n').map((s: string) => s.replace(/^- /, '').trim()).filter((s: string) => s.length > 0)
+        } else if (cleaned.includes(',')) {
+          extracted = cleaned.split(/,|\bor\b/).map((s: string) => s.trim()).filter((s: string) => s.length > 0)
+        } else if (cleaned.includes(' or ')) {
+          extracted = cleaned.split(' or ').map((s: string) => s.trim()).filter((s: string) => s.length > 0)
+        }
+        
+        if (extracted.length >= 2) {
+          finalComponent.component_data = {
+            ...finalComponent.component_data,
+            options: extracted.slice(0, 4).map((s: string) => s.charAt(0).toUpperCase() + s.slice(1))
+          }
+        }
+      }
+    }
+
+    return NextResponse.json({ component: finalComponent })
   } catch (error: unknown) {
     console.error("Component Decision Error:", error)
     return NextResponse.json({ error: error instanceof Error ? error.message : 'Unknown error' }, { status: 500 })

@@ -11,16 +11,16 @@ interface FocusPromptProps {
 }
 
 export function FocusPrompt({
-  taskName,
-  taskContext,
-  suggestedDuration,
-  alternativeDuration,
+  taskName, taskContext,
+  suggestedDuration, alternativeDuration,
   delay = 0,
 }: FocusPromptProps) {
   const router = useRouter()
 
   const start = (mins: number) => {
-    router.push(`/focus?task=${encodeURIComponent(taskName)}&duration=${mins}`)
+    router.push(
+      `/focus?task=${encodeURIComponent(taskName)}&duration=${mins}`
+    )
   }
 
   return (
@@ -53,20 +53,23 @@ export function FocusPrompt({
         {taskName}
       </p>
 
-      <p style={{ fontSize: 12, color: 'var(--mid)', marginBottom: 14 }}>
+      <p style={{
+        fontSize: 12, color: 'var(--mid)',
+        marginBottom: 14,
+      }}>
         {taskContext}
       </p>
 
-      <div style={{ display: 'flex', gap: 8 }}>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <motion.button
-          whileTap={{ scale: 0.96 }}
+          whileTap={{ scale: 0.95 }}
           onClick={() => start(suggestedDuration)}
           style={{
             background: 'var(--tc)', color: 'white',
             fontFamily: 'Outfit, sans-serif',
             fontSize: 12, fontWeight: 700,
             border: 'none', borderRadius: 10,
-            padding: '8px 16px', cursor: 'pointer',
+            padding: '9px 18px', cursor: 'pointer',
             boxShadow: '0 2px 8px rgba(196,87,42,.28)',
           }}
         >
@@ -75,7 +78,7 @@ export function FocusPrompt({
 
         {alternativeDuration && (
           <motion.button
-            whileTap={{ scale: 0.96 }}
+            whileTap={{ scale: 0.95 }}
             onClick={() => start(alternativeDuration)}
             style={{
               background: 'var(--tc-l)',
@@ -84,7 +87,7 @@ export function FocusPrompt({
               fontFamily: 'Outfit, sans-serif',
               fontSize: 12, fontWeight: 600,
               borderRadius: 10,
-              padding: '8px 16px', cursor: 'pointer',
+              padding: '9px 18px', cursor: 'pointer',
             }}
           >
             {alternativeDuration} min

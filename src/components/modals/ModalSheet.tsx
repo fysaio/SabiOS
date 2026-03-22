@@ -6,15 +6,20 @@ interface ModalSheetProps {
   onClose?: () => void
   children: React.ReactNode
   badgeLabel?: string
-  badgeVariant?: 'single' | 'multi' | 'rank'
+  badgeVariant?: 'single' | 'multi' | 'rank' | 'focus' | 'reminder' | 'task' | 'wrap'
   question?: string
+  subtitle?: string
   counter?: string
 }
 
-const BADGE = {
-  single: { bg: 'var(--tc-l)',    color: 'var(--tc)'   },
-  multi:  { bg: 'var(--bl-l)',    color: 'var(--bl)'   },
-  rank:   { bg: 'var(--green-l)', color: 'var(--green)' },
+const BADGE: Record<string, { bg: string; color: string }> = {
+  single:   { bg: 'var(--tc-l)',    color: 'var(--tc)'    },
+  multi:    { bg: 'var(--bl-l)',    color: 'var(--bl)'    },
+  rank:     { bg: 'var(--green-l)', color: 'var(--green)' },
+  focus:    { bg: 'var(--green-l)', color: 'var(--green)' },
+  reminder: { bg: 'var(--bl-l)',    color: 'var(--bl)'    },
+  task:     { bg: 'var(--tc-l)',    color: 'var(--tc)'    },
+  wrap:     { bg: 'var(--tc-l)',    color: 'var(--tc)'    },
 }
 
 export function ModalSheet({
@@ -23,6 +28,7 @@ export function ModalSheet({
   badgeLabel,
   badgeVariant,
   question,
+  subtitle,
   counter,
   children
 }: ModalSheetProps) {
@@ -66,6 +72,8 @@ export function ModalSheet({
               borderRadius: '26px 26px 0 0',
               padding: '14px 20px 44px',
               boxShadow: '0 -6px 40px rgba(26,22,16,.14)',
+              maxHeight: '80dvh',
+              overflowY: 'auto',
             }}
           >
             {/* Handle */}
@@ -106,11 +114,17 @@ export function ModalSheet({
             {/* Question */}
             <p style={{
               fontSize: 18, fontWeight: 800,
-              color: 'var(--ch)', marginBottom: 18,
+              color: 'var(--ch)', marginBottom: subtitle ? 4 : 18,
               lineHeight: 1.3, letterSpacing: '-0.4px',
             }}>
               {question}
             </p>
+
+            {subtitle && (
+              <p style={{ fontSize: 13, color: 'var(--mid)', marginBottom: 18 }}>
+                {subtitle}
+              </p>
+            )}
 
             {children}
           </motion.div>

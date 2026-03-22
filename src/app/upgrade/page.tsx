@@ -1,113 +1,161 @@
 'use client'
+import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { PhoneFrame } from '@/components/layout/PhoneFrame'
 import { useRouter } from 'next/navigation'
 
-import { createClient } from '@/utils/supabase/client'
-import { useState, useEffect, useRef } from 'react'
+const FEATURES = [
+  { dot: 'var(--tc)', text: "1 full year of memory \u2014 everything you've ever told SabiOS" },
+  { dot: 'var(--bl)', text: 'Unlimited people tracking with full contact history' },
+  { dot: 'var(--tc)', text: 'Unlimited habits and skills tracked simultaneously' },
+  { dot: 'var(--bl)', text: 'Unlimited focus blocks \u2014 no daily cap' },
+  { dot: 'var(--st)', text: 'Advanced notifications \u2014 smarter and more personal' },
+  { dot: 'var(--tc)', text: 'Priority morning briefing \u2014 pre-generated before you wake' },
+]
 
 export default function UpgradePage() {
   const router = useRouter()
-  const [user, setUser] = useState<{ id: string; email?: string | null } | null>(null)
-  const supabase = createClient()
-  const authRef = useRef(supabase.auth)
+  const [plan, setPlan] = useState<'monthly' | 'annual'>('monthly')
+  const [loading, setLoading] = useState(false)
+  const [done, setDone] = useState(false)
 
-  useEffect(() => {
-    authRef.current.getUser().then(({ data }) => setUser(data.user ? { id: data.user.id, email: data.user.email } : null))
-  }, [])
-
-  const handleUpgrade = async () => {
-    if (!user) return alert('Please wait, loading user profile...')
-
-    // @ts-expect-error -- no type declarations for @paystack/inline-js
-    const PaystackPop = (await import('@paystack/inline-js')).default
-    const paystack = new PaystackPop()
-    paystack.newTransaction({
-      key: process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY || '',
-      email: user.email!,
-      amount: 9000 * 100, // PRD says ₦9,000 per month
-      metadata: { user_id: user.id },
-      onSuccess: () => {
-        alert('Welcome to Pro! Your SabiOS memory is now infinite.')
-        router.push('/chat')
-      },
-      onCancel: () => {
-        console.log('User cancelled Paystack window')
-      }
-    })
+  const onUpgrade = async () => {
+    setLoading(true)
+    // TODO: Paystack.newTransaction({ ... })
+    await new Promise(r => setTimeout(r, 1200))
+    setDone(true)
+    setTimeout(() => router.push('/chat'), 1400)
   }
 
   return (
-    <PhoneFrame>
-      <div style={{ padding: '40px 24px', display: 'flex', flexDirection: 'column', minHeight: '100dvh' }}>
-        
-        <button 
+    <div style={{
+      width: '100%', height: '100dvh', background: 'var(--ww)',
+      display: 'flex', flexDirection: 'column', fontFamily: 'Outfit, sans-serif',
+    }}>
+      <div style={{
+        padding: '14px 20px 0', flexShrink: 0,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+      }}>
+        <motion.button
+          whileTap={{ scale: 0.94 }}
           onClick={() => router.back()}
-          style={{ 
-            background: 'var(--sf)', border: '1px solid var(--bd)', borderRadius: 20,
-            width: 40, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center',
-            cursor: 'pointer', marginBottom: 30 
+          style={{
+            fontSize: 14, fontWeight: 600, color: 'var(--st)',
+            background: 'none', border: 'none', cursor: 'pointer',
+            fontFamily: 'Outfit, sans-serif', padding: '6px 0',
           }}
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ch)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <line x1="19" y1="12" x2="5" y2="12"></line>
-            <polyline points="12 19 5 12 12 5"></polyline>
-          </svg>
-        </button>
+          ← Back
+        </motion.button>
+        <span style={{ fontSize: 14, fontWeight: 900, letterSpacing: '-0.5px' }}>
+          <span style={{ color: 'var(--tc)' }}>Sabi</span>
+          <span style={{ color: 'var(--bl)' }}>OS</span>
+        </span>
+        <span style={{ width: 52 }} />
+      </div>
+      <div style={{ height: 1, background: 'var(--bd)', margin: '12px 0 0', flexShrink: 0 }} />
 
-        <motion.h1 
-          initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-          style={{ fontSize: 36, fontWeight: 900, color: 'var(--ch)', letterSpacing: '-1.5px', lineHeight: 1.1, marginBottom: 12 }}
-        >
-          Level up<br/>your system.
-        </motion.h1>
+      <div style={{ flex: 1, overflowY: 'auto', padding: '26px 20px 44px' }}>
+        <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: [0.4, 0, 0.2, 1] }}>
+          <p style={{
+            fontFamily: 'DM Mono, monospace', fontSize: 10, fontWeight: 500,
+            color: 'var(--st)', letterSpacing: '2px', textTransform: 'uppercase', marginBottom: 8,
+          }}>
+            Go deeper
+          </p>
 
-        <motion.p 
-          initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.1 }}
-          style={{ fontSize: 16, color: 'var(--mid)', lineHeight: 1.6, marginBottom: 40 }}
-        >
-          You&apos;ve hit the limits of the free tier. Upgrade to Pro to unlock unlimited memory depth and persistent habits.
-        </motion.p>
+          <h1 style={{
+            fontSize: 38, fontWeight: 900, letterSpacing: '-1.8px', lineHeight: 1, marginBottom: 10,
+          }}>
+            <span style={{ color: 'var(--tc)' }}>Sabi</span>
+            <span style={{ color: 'var(--bl)' }}>OS</span>
+            <span style={{ color: 'var(--ch)' }}> Pro</span>
+          </h1>
 
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}
-          style={{ 
-            background: 'var(--ch)', color: 'white', borderRadius: 24, 
-            padding: '30px 24px', position: 'relative', overflow: 'hidden'
-          }}
-        >
-          <div style={{ position: 'absolute', top: -50, right: -50, width: 150, height: 150, background: 'var(--tc)', borderRadius: '50%', filter: 'blur(40px)', opacity: 0.4 }} />
-          
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginBottom: 24 }}>
-            <span style={{ fontSize: 44, fontWeight: 900, letterSpacing: '-2px' }}>₦9,000</span>
-            <span style={{ fontSize: 14, color: 'rgba(255,255,255,0.6)', fontWeight: 500 }}>/ month</span>
+          <p style={{ fontSize: 14, color: 'var(--mid)', lineHeight: 1.65, marginBottom: 28 }}>
+            You&apos;ve been showing up.<br />
+            Pro gives SabiOS the full picture to show up better.
+          </p>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 11, marginBottom: 30 }}>
+            {FEATURES.map((f, i) => (
+              <motion.div
+                key={i}
+                initial={{ opacity: 0, x: -10 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: i * 0.07 }}
+                style={{
+                  display: 'flex', alignItems: 'flex-start', gap: 13,
+                  padding: '15px 16px', background: 'var(--sf)',
+                  border: '1px solid var(--bd)', borderRadius: 17,
+                  boxShadow: '0 1px 4px rgba(26,22,16,.05)',
+                }}
+              >
+                <div style={{ width: 8, height: 8, borderRadius: '50%', background: f.dot, flexShrink: 0, marginTop: 4 }} />
+                <p style={{ fontSize: 13, color: 'var(--mid)', lineHeight: 1.55, margin: 0 }}>{f.text}</p>
+              </motion.div>
+            ))}
           </div>
 
-          <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 32px 0', display: 'flex', flexDirection: 'column', gap: 14 }}>
-            {['Unlimited relationship tracking', 'Infinite memory lookup (vs 30 days)', 'Unlimited active habits', 'Advanced weekly analytics'].map(f => (
-              <li key={f} style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 15, fontWeight: 500 }}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--tc)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="20 6 9 17 4 12"></polyline>
-                </svg>
-                {f}
-              </li>
+          <div style={{ display: 'flex', gap: 11, marginBottom: 22 }}>
+            {(['monthly', 'annual'] as const).map(p => (
+              <motion.button
+                key={p}
+                whileTap={{ scale: 0.97 }}
+                onClick={() => setPlan(p)}
+                style={{
+                  flex: 1, padding: '18px 12px',
+                  background: plan === p ? 'var(--tc-l)' : 'var(--sf)',
+                  border: `2px solid ${plan === p ? 'var(--tc)' : 'var(--bd)'}`,
+                  borderRadius: 18, cursor: 'pointer',
+                  textAlign: 'center', fontFamily: 'Outfit, sans-serif',
+                  transition: 'all 0.2s',
+                }}
+              >
+                <p style={{
+                  fontFamily: 'DM Mono, monospace', fontSize: 9, fontWeight: 500,
+                  color: 'var(--st)', letterSpacing: '1.5px', textTransform: 'uppercase', marginBottom: 7,
+                }}>
+                  {p === 'monthly' ? 'Monthly' : 'Annual'}
+                </p>
+                <p style={{ fontSize: 30, fontWeight: 900, color: 'var(--ch)', letterSpacing: '-1.2px', lineHeight: 1 }}>
+                  {p === 'monthly' ? '₦2,500' : '₦25k'}
+                </p>
+                <p style={{ fontSize: 10, color: 'var(--st)', marginTop: 4 }}>
+                  {p === 'monthly' ? 'per month' : 'per year'}
+                </p>
+                {p === 'annual' && (
+                  <p style={{ fontSize: 10, fontWeight: 700, color: 'var(--tc)', marginTop: 4 }}>2 months free</p>
+                )}
+              </motion.button>
             ))}
-          </ul>
+          </div>
 
-          <motion.button 
-            whileTap={{ scale: 0.96 }}
-            onClick={handleUpgrade}
-            style={{ 
-              width: '100%', background: 'var(--sf)', color: 'var(--ch)', border: 'none',
-              borderRadius: 14, padding: '16px', fontSize: 16, fontWeight: 800, fontFamily: 'Outfit',
-              cursor: 'pointer'
+          <motion.button
+            whileTap={{ scale: 0.97 }}
+            onClick={onUpgrade}
+            disabled={loading || done}
+            style={{
+              width: '100%',
+              background: done ? 'var(--green)' : plan === 'monthly' ? 'var(--tc)' : 'var(--bl)',
+              color: 'white', fontFamily: 'Outfit, sans-serif',
+              fontSize: 16, fontWeight: 700,
+              border: 'none', borderRadius: 16, padding: '18px',
+              cursor: loading || done ? 'default' : 'pointer',
+              boxShadow: done
+                ? '0 4px 18px rgba(45,122,79,.28)'
+                : plan === 'monthly' ? '0 4px 20px rgba(196,87,42,.30)' : '0 4px 20px rgba(61,122,181,.28)',
+              letterSpacing: '-0.2px', opacity: loading ? 0.75 : 1,
+              transition: 'background 0.25s, box-shadow 0.25s',
             }}
           >
-            Upgrade via Paystack
+            {done ? '✓ Welcome to Pro' : loading ? 'Processing...' : plan === 'monthly' ? 'Start Pro \u2014 ₦2,500/month' : 'Save with annual \u2014 ₦25,000/year'}
           </motion.button>
-        </motion.div>
 
+          <p style={{ fontSize: 13, color: 'var(--bl)', fontWeight: 600, textAlign: 'center', marginTop: 16, cursor: 'pointer' }}>
+            Student? Pay ₦1,250/month →
+          </p>
+        </motion.div>
       </div>
-    </PhoneFrame>
+    </div>
   )
 }

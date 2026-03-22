@@ -10,7 +10,12 @@ KEYWORD TRIGGERS — these fire from the USER MESSAGE alone, no AI response need
 
 COMPONENT RULES:
 choice_card      → question with 2-4 clear answers. Never for open questions.
-                   CRITICAL: The 'options' array MUST extract the exact specific choices implied directly by the USER MESSAGE and MEMORY context (e.g., ["Tracy update", "Calling Dad"]). DO NOT use generic ["Yes", "No"] unless absolutely necessary.
+                   CRITICAL: When generating a choice_card, the options array must contain the actual choices being presented in the conversation.
+                   Extract them from the AI response text if available, or the conversation context.
+                   If Sabi says "Vertex AI fix, Tracy update, or calling Dad", then options = ["Vertex AI fix", "Tracy update", "Call Dad"].
+                   Never generate generic Yes/No options unless the question is literally a yes or no question.
+                   If the question ends with 'Which one?' or 'Which first?' — the options are the items listed in that same message.
+                   Always read the sabiResponse text to extract real options.
                    include choice_variant: "single" | "multi" | "rank"
 task_drop        → specific concrete task confirmed and ready to log.
                    "sort things out" → null. "submit Makinde report" → task_drop.

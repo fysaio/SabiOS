@@ -1,142 +1,170 @@
 'use client'
-import { useState, useRef, useEffect } from 'react'
-import { useChat, type UIMessage } from '@ai-sdk/react'
-import { TextStreamChatTransport } from 'ai'
-import { createClient } from '@/utils/supabase/client'
-import { PhoneFrame } from '@/components/layout/PhoneFrame'
-import { StatusBar } from '@/components/layout/StatusBar'
-import { InputBar } from '@/components/layout/InputBar'
+import { useState, useRef, useEffect, useCallback } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import { useRouter } from 'next/navigation'
 import { SabiBubble } from '@/components/chat/SabiBubble'
 import { UserBubble } from '@/components/chat/UserBubble'
 import { TypingIndicator } from '@/components/chat/TypingIndicator'
-import { ModalSheet } from '@/components/modals/ModalSheet'
+import { InputBar } from '@/components/layout/InputBar'
 import { DaySummary } from '@/components/cards/DaySummary'
-import { useRouter } from 'next/navigation'
 
-/** Extract plain text from a UIMessage's parts array */
-function getMessageText(m: UIMessage): string {
-  return m.parts
-    .filter((p): p is { type: 'text'; text: string } => p.type === 'text')
-    .map(p => p.text)
-    .join('')
-}
+interface Msg { id: string; role: 'sabi' | 'user'; text: string }
 
 export default function WrapPage() {
-  const scrollRef = useRef<HTMLDivElement>(null)
-  const supabase = createClient()
-  const authRef = useRef(supabase.auth)
   const router = useRouter()
-  const [user, setUser] = useState<{ id: string } | null>(null)
-  
-  const [activeComponent, setActiveComponent] = useState<{ component_type: string; component_data?: Record<string, unknown> } | null>(null)
-  const [summaryData, setSummaryData] = useState({ tasksCompleted: 0, tasksCarriedForward: 0, streak: 0 })
-  const [isWiping, setIsWiping] = useState(false)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const [msgs, setMsgs] = useState<Msg[]>([{
+    id: '0', role: 'sabi',
+    text: 'You pushed through a lot today. How did it actually go \u2014 talk to me.',
+  }])
+  const [typing, setTyping] = useState(false)
+  const [summaryData, setSummaryData] = useState<{
+    dayLabel: string
+    items: Array<{ text: string; type: 'done' | 'moved' | 'carried' }>
+    streakCount: number
+  } | null>(null)
+  const [showSummary, setShowSummary] = useState(false)
+  const [closing, setClosing] = useState(false)
+  const [exchangeCount, setExchangeCount] = useState(0)
 
   useEffect(() => {
-    authRef.current.getUser().then(({ data }) => setUser(data?.user ? { id: data.user.id } : null))
-    fetch('/api/telemetry/wrap').then(res => res.json()).then(setSummaryData)
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
+  }, [msgs, typing, showSummary])
+
+  const addMsg = useCallback((role: 'sabi' | 'user', text: string) => {
+    setMsgs(prev => [...prev, { id: Date.now().toString(), role, text }])
   }, [])
 
-  const { messages, sendMessage, status } = useChat({
-    transport: new TextStreamChatTransport({ api: '/api/chat', body: { mode: 'evening_wrap', conversationId: 'today-conversation' } }),
-    messages: [{ id: 'wrap-start', role: 'assistant', parts: [{ type: 'text', text: "How did today actually go — talk to me." }] }],
-    onFinish: async ({ message, messages: allMessages }) => {
-      if (!user) return
-      const lastUser = allMessages.filter((m: UIMessage) => m.role === 'user').pop()
-      const lastUserText = lastUser ? getMessageText(lastUser) : ''
-      const text = getMessageText(message)
+  const send = async (text: string) => {
+    addMsg('user', text)
+    setTyping(true)
+    const newCount = exchangeCount + 1
+    setExchangeCount(newCount)
 
-      try {
-        const res = await fetch('/api/component', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: lastUserText, sabiResponse: text, extraction: {}, userId: user.id })
-        })
-        const data = await res.json()
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text, mode: 'evening_wrap' }),
+      })
+      const data = await res.json()
+      setTyping(false)
+      addMsg('sabi', data.response ?? data.message ?? 'Got it.')
 
-        if (data?.component?.render_component && data.component.component_type === 'day_summary') {
-          setActiveComponent(data.component)
-        }
-      } catch (err) { console.error(err) }
-    }
-  })
-
-  const isStreaming = status === 'streaming' || status === 'submitted'
-
-  useEffect(() => {
-    if (scrollRef.current) scrollRef.current.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
-  }, [messages, isStreaming])
-
-  const handleCompleteWrap = async () => {
-    setActiveComponent(null)
-    
-    setTimeout(async () => {
-      setIsWiping(true)
-      
-      if (user) {
-        await supabase.rpc('update_streak', { p_user_id: user.id })
-        await supabase.from('conversations').update({ wrap_completed: true }).eq('user_id', user.id).eq('date', new Date().toISOString().split('T')[0])
+      if (newCount >= 2 && !showSummary) {
+        const sumRes = await fetch('/api/wrap/summary')
+        const sum = await sumRes.json()
+        setSummaryData(sum)
+        setTimeout(() => setShowSummary(true), 600)
       }
+    } catch {
+      setTyping(false)
+      addMsg('sabi', 'Got it. Anything else before we close the day?')
+    }
+  }
 
-      setTimeout(() => {
-        router.push('/chat')
-      }, 800)
-    }, 3000)
+  const closeDay = async () => {
+    setClosing(true)
+    await fetch('/api/wrap/complete', { method: 'POST' })
+    setTimeout(() => router.push('/chat'), 1800)
   }
 
   return (
-    <PhoneFrame>
-      <div style={{ 
-        display: 'flex', flexDirection: 'column', height: '100dvh',
-        background: 'rgba(23,17,8,1)',
-        transition: 'opacity 0.8s ease',
-        opacity: isWiping ? 0 : 1
+    <div style={{
+      width: '100%', height: '100dvh', background: '#FDF8F2',
+      display: 'flex', flexDirection: 'column',
+      fontFamily: 'Outfit, sans-serif', position: 'relative',
+    }}>
+      {/* Warm top glow */}
+      <div style={{
+        position: 'absolute', top: 0, left: 0, right: 0, height: 100,
+        background: 'linear-gradient(180deg, rgba(196,87,42,.07) 0%, transparent 100%)',
+        pointerEvents: 'none', zIndex: 0,
+      }} />
+
+      {/* Header */}
+      <div style={{
+        position: 'relative', zIndex: 2, flexShrink: 0,
+        padding: '14px 20px 8px',
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
       }}>
-        <div style={{ position: 'absolute', top: 60, right: 20 }}>
-          <span style={{ background: 'var(--mu)', color: 'black', padding: '4px 8px', borderRadius: 4, fontSize: 10, fontWeight: 700, fontFamily: 'Outfit' }}>
-            Evening Wrap
-          </span>
-        </div>
-
-        <StatusBar />
-        
-        <div ref={scrollRef} style={{ flex: 1, padding: '18px 20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14, paddingTop: 60 }}>
-          {messages.map((m: UIMessage) => {
-            const text = getMessageText(m)
-            return m.role === 'user' 
-              ? <UserBubble key={m.id} text={text} />
-              : <SabiBubble key={m.id} text={text} />
-          })}
-          {isStreaming && <TypingIndicator />}
-        </div>
-
-        <InputBar onSend={(text: string) => sendMessage({ text })} disabled={isStreaming || !!activeComponent || isWiping} />
-        
-        <ModalSheet open={!!activeComponent}>
-          {activeComponent?.component_type === 'day_summary' && (
-             <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-               <DaySummary 
-                 dayLabel={new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
-                 items={[
-                   ...Array(summaryData.tasksCompleted).fill(null).map((_: unknown, i: number) => ({ text: `Task ${i + 1} completed`, type: 'done' as const })),
-                   ...Array(summaryData.tasksCarriedForward).fill(null).map((_: unknown, i: number) => ({ text: `Task ${i + 1} carried forward`, type: 'carried' as const })),
-                 ]}
-                 streakCount={summaryData.streak}
-               />
-               <button 
-                 onClick={handleCompleteWrap}
-                 style={{ 
-                   width: '100%', background: 'var(--sf)', color: 'var(--ch)', border: 'none',
-                   borderRadius: 14, padding: '16px', fontSize: 16, fontWeight: 800, fontFamily: 'Outfit',
-                   cursor: 'pointer'
-                 }}
-               >
-                 Close out today
-               </button>
-             </div>
-          )}
-        </ModalSheet>
+        <span style={{ fontSize: 13, fontWeight: 900, letterSpacing: '-0.5px' }}>
+          <span style={{ color: 'var(--tc)' }}>Sabi</span>
+          <span style={{ color: 'var(--bl)' }}>OS</span>
+        </span>
+        <span style={{
+          fontSize: 9, fontWeight: 700, letterSpacing: '1.5px',
+          textTransform: 'uppercase', color: 'var(--tc)',
+          background: 'var(--tc-l)', padding: '4px 10px', borderRadius: 20,
+        }}>
+          Evening wrap
+        </span>
       </div>
-    </PhoneFrame>
+      <div style={{ height: 1, background: 'var(--bd)', flexShrink: 0 }} />
+
+      {/* Messages */}
+      <div ref={scrollRef} style={{
+        flex: 1, overflowY: 'auto', overflowX: 'hidden',
+        padding: '18px 20px 8px',
+        display: 'flex', flexDirection: 'column', gap: 13,
+      }}>
+        <AnimatePresence initial={false}>
+          {msgs.map(m =>
+            m.role === 'sabi'
+              ? <SabiBubble key={m.id} text={m.text} />
+              : <UserBubble key={m.id} text={m.text} />
+          )}
+          {typing && <TypingIndicator key="typing" />}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {showSummary && summaryData && (
+            <motion.div key="summary" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
+              <div style={{ marginBottom: 10 }}>
+                <SabiBubble text="Good day. You moved well. Here is how it went." delay={0.1} />
+              </div>
+
+              <DaySummary
+                dayLabel={summaryData.dayLabel}
+                items={summaryData.items}
+                streakCount={summaryData.streakCount}
+                delay={0.3}
+              />
+
+              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.9 }} style={{ marginTop: 12, marginBottom: 4 }}>
+                <SabiBubble text="That&apos;s the day. See you tomorrow. 🌤" />
+              </motion.div>
+
+              <motion.button
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 1.3 }}
+                whileTap={{ scale: 0.97 }}
+                onClick={closeDay}
+                style={{
+                  width: '100%', marginTop: 14,
+                  background: closing ? 'var(--green)' : 'var(--tc)',
+                  color: 'white', fontFamily: 'Outfit, sans-serif',
+                  fontSize: 15, fontWeight: 700,
+                  border: 'none', borderRadius: 16,
+                  padding: '16px', cursor: 'pointer',
+                  boxShadow: closing ? '0 4px 16px rgba(45,122,79,.25)' : '0 4px 16px rgba(196,87,42,.25)',
+                  transition: 'background 0.3s, box-shadow 0.3s',
+                }}
+              >
+                {closing ? 'Good night ✓' : 'Close the day →'}
+              </motion.button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+
+      <InputBar
+        placeholder="Just talk..."
+        onSend={send}
+        background="#FDF8F2"
+        disabled={showSummary || closing}
+      />
+    </div>
   )
 }
