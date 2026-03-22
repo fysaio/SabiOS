@@ -3,6 +3,7 @@ import { useState, useRef, useEffect } from 'react'
 import { useChat, type UIMessage } from '@ai-sdk/react'
 import { TextStreamChatTransport } from 'ai'
 import { createClient } from '@/utils/supabase/client'
+import { useRouter } from 'next/navigation'
 import { PhoneFrame } from '@/components/layout/PhoneFrame'
 import { StatusBar } from '@/components/layout/StatusBar'
 import { TabBar } from '@/components/layout/TabBar'
@@ -32,6 +33,7 @@ function getMessageText(m: UIMessage): string {
 
 export default function ChatPage() {
   const scrollRef = useRef<HTMLDivElement>(null)
+  const router = useRouter()
   const supabase = createClient()
   const authRef = useRef(supabase.auth)
   const [user, setUser] = useState<{ id: string; email?: string } | null>(null)
@@ -100,9 +102,8 @@ export default function ChatPage() {
 
           if (data?.component?.render_component && data.component.component_type) {
             console.log(`5. [Rendering Widget]: ${data.component.component_type}`)
-            const componentPayload = data.component as { component_type: string; component_data?: { title?: string; subtitle?: string; action_label?: string; options?: string[]; duration_minutes?: number; task_text?: string; } }
-            setActiveComponent(componentPayload)
-            setComponentsHistory(prev => ({ ...prev, [message.id]: componentPayload }))
+            const componentPayload = data.component as ComponentPayload
+            handleComponentDecision(componentPayload, message.id)
             componentRendered = true
           }
         }
@@ -124,9 +125,8 @@ export default function ChatPage() {
 
             if (fallbackData?.component?.render_component && fallbackData.component.component_type) {
               console.log(`7. [Rendering Fallback Widget]: ${fallbackData.component.component_type}`)
-              const componentPayload = fallbackData.component as { component_type: string; component_data?: { title?: string; subtitle?: string; action_label?: string; options?: string[]; duration_minutes?: number; task_text?: string; } }
-              setActiveComponent(componentPayload)
-              setComponentsHistory(prev => ({ ...prev, [message.id]: componentPayload }))
+              const componentPayload = fallbackData.component as ComponentPayload
+              handleComponentDecision(componentPayload, message.id)
             } else {
               console.log('7. [No Widget Required]')
             }
@@ -195,6 +195,21 @@ export default function ChatPage() {
     sendMessage({ text: responseString })
   }
 
+  type ComponentPayload = { component_type: string; component_data?: { title?: string; subtitle?: string; action_label?: string; options?: string[]; duration_minutes?: number; task_text?: string; } }
+
+  /** Handle a component decision — auto-navigate for focus_block with known duration */
+  const handleComponentDecision = (payload: ComponentPayload, messageId: string) => {
+    if (payload.component_type === 'focus_block' && payload.component_data?.duration_minutes) {
+      // Duration already known — go straight to focus screen
+      console.log(`[Auto-navigating to Focus]: ${payload.component_data.duration_minutes} min`)
+      router.push(`/focus?duration=${payload.component_data.duration_minutes}&task=${encodeURIComponent(payload.component_data?.task_text ?? 'Focus session')}`)
+      return
+    }
+    // Otherwise show the component modal/card as normal
+    setActiveComponent(payload)
+    setComponentsHistory(prev => ({ ...prev, [messageId]: payload }))
+  }
+
   const isInlineComponent = (type: string) => ['task_drop', 'reminder_confirm'].includes(type)
   const isModalComponent = (type: string) => ['choice_card', 'focus_block', 'upgrade_card'].includes(type)
 
@@ -249,11 +264,14 @@ export default function ChatPage() {
           )}
           {activeComponent?.component_type === 'focus_block' && (
             <SingleChoice 
-              title="Start Focus Block?"
-              options={[`${activeComponent.component_data?.duration_minutes || 25} Minutes`, 'Cancel']}
+              title="How long do you need?"
+              options={['25 Minutes', '45 Minutes', '60 Minutes', '90 Minutes', 'Cancel']}
               onSelect={(opt: string) => {
                 if (opt === 'Cancel') handleComponentResponse("Nevermind, I won't focus right now.")
-                else window.location.href = `/focus?task=${encodeURIComponent(activeComponent.component_data?.task_text || '')}&duration=${activeComponent.component_data?.duration_minutes || 25}`
+                else {
+                  const mins = parseInt(opt)
+                  window.location.href = `/focus?task=${encodeURIComponent(activeComponent.component_data?.task_text || 'Focus session')}&duration=${mins}`
+                }
               }}
             />
           )}

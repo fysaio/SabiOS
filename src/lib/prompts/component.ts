@@ -17,7 +17,9 @@ task_drop        → specific concrete task confirmed and ready to log.
 reminder_confirm → ALL THREE present: named action + time reference + calendar confirms.
                    Missing any one → null.
 focus_block      → user needs to lock in right now, timer would help.
-                   Suggest duration: 25 | 45 | 60 | 90 minutes.
+                   DURATION EXTRACTION: If the user message contains a number followed by "minute", "min", or "m" (e.g. "25 minute timer", "30 min focus"), extract that number into duration_minutes.
+                   If no specific duration is mentioned, set duration_minutes to null.
+                   Valid durations: 25 | 45 | 60 | 90. Round to the nearest valid option.
 people_ping      → person is in memory package AND has a stored pending_action.
                    Never for someone mentioned only in current conversation.
 brain_dump       → user overwhelmed, listing too many things, or explicitly stressed.
