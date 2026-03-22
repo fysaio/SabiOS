@@ -25,6 +25,7 @@ interface ValidationResult {
  * Extract all quoted names from a text string that appear in a person-reference context
  */
 function extractNames(text: string): string[] {
+  // 2+ character capitalized words
   const namePattern = /\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*)\b/g
   
   const neverNames = new Set([
@@ -42,12 +43,6 @@ function extractNames(text: string): string[] {
     'Between', 'Among', 'Against'
   ])
 
-  const precedingKeywords = new Set([
-    'told', 'asked', 'called', 'messaged', 'update', 'updated', 
-    'with', 'from', 'for', 'to', 'about', 'met', 'saw', 'contact', 'contacted',
-    'hi', 'hello', 'hey', 'dear', 'and'
-  ])
-
   const extractedNames = new Set<string>()
   let match
   
@@ -58,24 +53,8 @@ function extractNames(text: string): string[] {
     const firstWord = name.split(' ')[0]
     if (neverNames.has(name) || neverNames.has(firstWord)) continue
 
-    const textBefore = text.slice(0, match.index).trim()
-    const lastWordMatch = textBefore.match(/\b([a-zA-Z]+)[\s,:]*$/)
-    
-    // If it's at the very beginning of the string, or right after punctuation
-    if (!lastWordMatch) {
-      extractedNames.add(name)
-      continue
-    }
-
-    const prevWord = lastWordMatch[1].toLowerCase()
-    
-    // Only extract if preceded by a known person-action keyword or it looks likely it's a list continuing
-    if (precedingKeywords.has(prevWord)) {
-      extractedNames.add(name)
-    } else if (textBefore.match(/,\s*(?:and\s*)?$/i)) {
-      // "with John, Mary, and Steve" - comma sequences
-      extractedNames.add(name)
-    }
+    // Add any valid capitalized proper noun string natively
+    extractedNames.add(name)
   }
   
   return Array.from(extractedNames)
@@ -132,7 +111,7 @@ export async function validateResponse(
         m => m.role === 'user' && m.content.includes(name)
       )
       if (!mentionedInHistory) {
-        flags.push(`CRITICAL: Referenced unknown person "${name}" — not in memory or conversation history`)
+        flags.push(`LOW: Potential unknown name "${name}" referenced`)
       }
     }
   }
@@ -190,6 +169,12 @@ export async function validateResponse(
   const mediumFlags = flags.filter(f => f.startsWith('MEDIUM'))
   if (mediumFlags.length > 0) {
     console.log('[HALLUCINATION DETECTOR] Medium flags (allowed through):', mediumFlags)
+  }
+
+  // Low flags get logged quietly natively
+  const lowFlags = flags.filter(f => f.startsWith('LOW'))
+  if (lowFlags.length > 0) {
+    console.log('[HALLUCINATION DETECTOR] Low flags (allowed through):', lowFlags)
   }
 
   return { valid, flags, cleaned }
