@@ -14,6 +14,7 @@ interface AboutData {
   people:        Array<{ name: string; relationship_type: string | null; pending_action: string | null }>
   habits:        Array<{ habit: string; streak: number }>
   plan:          string
+  isPro:         boolean
   streakCount:   number
   peopleLimit:   number
   habitLimit:    number
@@ -119,6 +120,7 @@ export default function AboutPage() {
         people: people ?? [],
         habits,
         plan: userData?.plan ?? 'free',
+        isPro: userData?.plan === 'pro' || userData?.plan === 'student',
         streakCount: userData?.streak_count ?? 0,
         peopleLimit: userData?.people_limit ?? 5,
         habitLimit: userData?.habit_limit ?? 1,
@@ -155,22 +157,32 @@ export default function AboutPage() {
       >
         {/* Plan row */}
         <motion.div
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.04 }}
-          style={{
+           initial={{ opacity: 0, y: 6 }}
+           animate={{ opacity: 1, y: 0 }}
+           transition={{ delay: 0.04 }}
+           style={{
             display: 'flex', justifyContent: 'space-between', alignItems: 'center',
             padding: '10px 0', borderBottom: '1px solid var(--bd)', marginBottom: 24,
           }}
         >
-          <span style={{ fontSize: 12, color: 'var(--st)', fontWeight: 500 }}>Your plan</span>
+          <span style={{ fontSize: 12, color: 'var(--st)', fontWeight: 500 }}>
+            Your plan
+          </span>
           <span>
-            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--mid)' }}>
-              {loading ? '...' : data?.plan === 'pro' ? 'Pro' : 'Free'}&nbsp;
+            <span style={{
+              fontSize: 12, fontWeight: 700,
+              color: data?.isPro ? 'var(--tc)' : 'var(--mid)'
+            }}>
+              {loading ? '...' : data?.isPro ? 'Pro ✓' : 'Free'}&nbsp;
             </span>
-            <span onClick={() => router.push('/upgrade')} style={{ fontSize: 12, fontWeight: 700, color: 'var(--tc)', cursor: 'pointer' }}>
-              → Upgrade
-            </span>
+            {!data?.isPro && !loading && (
+              <span
+                onClick={() => router.push('/upgrade')}
+                style={{ fontSize: 12, fontWeight: 700, color: 'var(--tc)', cursor: 'pointer' }}
+              >
+                → Upgrade
+              </span>
+            )}
           </span>
         </motion.div>
 
@@ -258,32 +270,47 @@ export default function AboutPage() {
         )}
 
         {/* Plan Limits */}
-        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}
-          style={{ background: 'var(--st-l)', borderRadius: 18, padding: '18px', marginBottom: 24 }}>
+        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
           {loading ? (
-            Array.from({ length: 3 }, (_, i) => <div key={i} style={{ marginBottom: i < 2 ? 14 : 0 }}><SkeletonRow /></div>)
+            <div style={{ background: 'var(--st-l)', borderRadius: 18, padding: '18px', marginBottom: 24 }}>
+              {Array.from({ length: 3 }, (_, i) => <div key={i} style={{ marginBottom: i < 2 ? 14 : 0 }}><SkeletonRow /></div>)}
+            </div>
+          ) : !data?.isPro ? (
+            <div style={{ background: 'var(--st-l)', borderRadius: 18, padding: '18px', marginBottom: 24 }}>
+              {limits.map((lim, i) => {
+                const pct = Math.min((lim.used / lim.total) * 100, 100)
+                const atMax = lim.used >= lim.total
+                return (
+                  <div key={lim.label} style={{ marginBottom: i < limits.length - 1 ? 14 : 0 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+                      <span style={{ fontSize: 11, color: 'var(--mid)', fontWeight: 500 }}>{lim.label}</span>
+                      <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--ch)' }}>{lim.used} of {lim.total}{lim.unit}</span>
+                    </div>
+                    <div style={{ height: 4, background: 'var(--bd)', borderRadius: 2, overflow: 'hidden' }}>
+                      <motion.div initial={{ width: 0 }} animate={{ width: `${pct}%` }}
+                        transition={{ delay: 0.34 + i * 0.08, duration: 0.6, ease: [0.4, 0, 0.2, 1] }}
+                        style={{ height: '100%', borderRadius: 2, background: atMax ? 'var(--red)' : 'var(--tc)' }} />
+                    </div>
+                  </div>
+                )
+              })}
+              <p onClick={() => router.push('/upgrade')} style={{ fontSize: 12, fontWeight: 700, color: 'var(--tc)', textAlign: 'center', marginTop: 16, cursor: 'pointer' }}>
+                Upgrade to Pro for unlimited →
+              </p>
+            </div>
           ) : (
-            limits.map((lim, i) => {
-              const pct = Math.min((lim.used / lim.total) * 100, 100)
-              const atMax = lim.used >= lim.total
-              return (
-                <div key={lim.label} style={{ marginBottom: i < limits.length - 1 ? 14 : 0 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-                    <span style={{ fontSize: 11, color: 'var(--mid)', fontWeight: 500 }}>{lim.label}</span>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--ch)' }}>{lim.used} of {lim.total}{lim.unit}</span>
-                  </div>
-                  <div style={{ height: 4, background: 'var(--bd)', borderRadius: 2, overflow: 'hidden' }}>
-                    <motion.div initial={{ width: 0 }} animate={{ width: `${pct}%` }}
-                      transition={{ delay: 0.34 + i * 0.08, duration: 0.6, ease: [0.4, 0, 0.2, 1] }}
-                      style={{ height: '100%', borderRadius: 2, background: atMax ? 'var(--red)' : 'var(--tc)' }} />
-                  </div>
-                </div>
-              )
-            })
+            <div style={{
+              background: 'var(--green-l)', border: '1px solid #A8D8B8',
+              borderRadius: 18, padding: '16px 18px', marginBottom: 24,
+              display: 'flex', alignItems: 'center', gap: 10,
+            }}>
+              <span style={{ fontSize: 16 }}>✓</span>
+              <div>
+                <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--green)', margin: 0 }}>SabiOS Pro</p>
+                <p style={{ fontSize: 11, color: 'var(--mid)', margin: 0 }}>Unlimited memory, people, habits and focus blocks</p>
+              </div>
+            </div>
           )}
-          <p onClick={() => router.push('/upgrade')} style={{ fontSize: 12, fontWeight: 700, color: 'var(--tc)', textAlign: 'center', marginTop: 16, cursor: 'pointer' }}>
-            Upgrade to Pro for unlimited →
-          </p>
         </motion.div>
 
         <p style={{ fontSize: 11, color: 'var(--st)', textAlign: 'center', lineHeight: 1.7 }}>

@@ -1,6 +1,7 @@
 'use client'
 export const dynamic = 'force-dynamic'
 import { useState, useRef, useEffect } from 'react'
+import { useUserStore } from '@/stores/userStore'
 import { useChat, type UIMessage } from '@ai-sdk/react'
 import { TextStreamChatTransport } from 'ai'
 import { createClient } from '@/utils/supabase/client'
@@ -258,6 +259,10 @@ function ChatContent() {
       case 'task_drop':
       case 'reminder_confirm':
       case 'upgrade_card': {
+        if (useUserStore.getState().isPro) return
+        const dismissedUntil = localStorage.getItem('upgrade_dismissed_until')
+        if (dismissedUntil && Date.now() < parseInt(dismissedUntil)) return
+
         // Render inline, not as modal
         setComponentsHistory(prev => ({ ...prev, [messageId]: payload }))
         break
