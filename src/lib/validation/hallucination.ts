@@ -36,7 +36,10 @@ function extractNames(text: string): string[] {
     'Sabi', 'SabiOS', 'Sabios', 'Theraptly', 'Vertex', 'Supabase', 'Vercel', 'Next', 'React',
     'Google', 'Apple', 'Microsoft', 'Notion', 'Slack', 'Zoom', 'Paystack',
     'I', 'He', 'She', 'It', 'We', 'They', 'A', 'An', 'And', 'But', 'Or', 'For', 'Nor', 'Yet', 'So',
-    'Yes', 'No', 'Okay', 'Ok'
+    'Yes', 'No', 'Okay', 'Ok',
+    'After', 'Before', 'Which', 'Then', 'Because', 'Since', 'While', 'Although', 
+    'Once', 'Until', 'Though', 'Unless', 'Except', 'Beyond', 'Within', 'Without', 
+    'Between', 'Among', 'Against'
   ])
 
   const precedingKeywords = new Set([
