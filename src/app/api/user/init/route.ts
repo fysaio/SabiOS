@@ -2,7 +2,7 @@ export const dynamic = 'force-dynamic'
 
 import { createClient } from '@/utils/supabase/server'
 import { cookies } from 'next/headers'
-import { NextResponse } from 'next/server'
+import { NextResponse, type NextRequest } from 'next/server'
 
 export async function POST() {
   const cookieStore = await cookies()
@@ -41,19 +41,27 @@ export async function POST() {
   return NextResponse.json({ success: true })
 }
 
-export async function PATCH() {
+export async function PATCH(request: NextRequest) {
   const cookieStore = await cookies()
   const supabase = createClient(cookieStore)
 
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const { error } = await supabase
-    .from('users')
-    .update({ onboarding_complete: true })
-    .eq('id', user.id)
+  const body = await request.json().catch(() => ({}))
+  
+  const updateData: Record<string, unknown> = {}
+  if (body.onboarding_complete !== undefined) updateData.onboarding_complete = body.onboarding_complete
+  if (body.onboarding_progress !== undefined) updateData.onboarding_progress = body.onboarding_progress
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (Object.keys(updateData).length > 0) {
+    const { error } = await supabase
+      .from('users')
+      .update(updateData)
+      .eq('id', user.id)
+
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  }
 
   return NextResponse.json({ success: true })
 }

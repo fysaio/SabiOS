@@ -11,9 +11,11 @@ import { SabiBubble } from '@/components/chat/SabiBubble'
 import { UserBubble } from '@/components/chat/UserBubble'
 import { TypingIndicator } from '@/components/chat/TypingIndicator'
 import { useChatStore } from '@/stores/chatStore'
+import { Suspense } from 'react'
 
 // UI Modals / Cards
 import { TaskCard } from '@/components/cards/TaskCard'
+import { PartialOnboardingBanner } from '@/components/chat/PartialOnboardingBanner'
 import { ModalSheet } from '@/components/modals/ModalSheet'
 import { SingleChoice } from '@/components/modals/SingleChoice'
 
@@ -164,6 +166,10 @@ export default function ChatPage() {
         <StatusBar />
         
         <div ref={scrollRef} style={{ flex: 1, padding: '18px 20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <Suspense fallback={null}>
+            <PartialOnboardingBanner />
+          </Suspense>
+
           {messages.length === 0 && (
             <div style={{ opacity: 0.5, textAlign: 'center', marginTop: 40, fontFamily: 'Outfit' }}>
               Say something to SabiOS to start your day.

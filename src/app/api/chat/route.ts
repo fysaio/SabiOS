@@ -58,22 +58,47 @@ export async function POST(req: Request) {
       conversation_history: JSON.stringify(messages.slice(0, -1))
     })
 
-    // 3. Fire background extraction (no await — fire and forget)
+    // 3. Fire Extraction (await strictly for onboarding)
     const protocol = process.env.NODE_ENV === 'development' ? 'http' : 'https'
     const host = req.headers.get('host') || 'localhost:3000'
     const appUrl = `${protocol}://${host}`
+    const cookieHeader = req.headers.get('cookie') || ''
 
-    console.log('[CHAT] 1. Firing background extraction...')
-    fetch(`${appUrl}/api/extract`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        message: lastUserMessage,
-        userId: user.id,
-        conversationId,
-        messageId: 'temp-' + Date.now()
-      })
-    }).catch(err => console.error('[CHAT] Background extraction failed:', err))
+    let onboardingCategoriesHeader = null
+
+    if (mode === 'onboarding') {
+      console.log('[CHAT] 1. Awaiting extraction for onboarding constraints...')
+      try {
+        const extRes = await fetch(`${appUrl}/api/extract`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Cookie': cookieHeader },
+          body: JSON.stringify({
+            message: lastUserMessage,
+            userId: user.id,
+            conversationId,
+            messageId: 'temp-' + Date.now()
+          })
+        })
+        const extData = await extRes.json()
+        if (extData.filledCategories && extData.filledCategories.length > 0) {
+          onboardingCategoriesHeader = JSON.stringify(extData.filledCategories)
+        }
+      } catch (err) {
+        console.error('[CHAT] Onboarding extraction failed:', err)
+      }
+    } else {
+      console.log('[CHAT] 1. Firing background extraction...')
+      fetch(`${appUrl}/api/extract`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Cookie': cookieHeader },
+        body: JSON.stringify({
+          message: lastUserMessage,
+          userId: user.id,
+          conversationId,
+          messageId: 'temp-' + Date.now()
+        })
+      }).catch(err => console.error('[CHAT] Background extraction failed:', err))
+    }
 
     // 4. Stream the response and persist the assistant message on completion
     const result = await chatStream(context, messages)
@@ -105,8 +130,13 @@ export async function POST(req: Request) {
     })()
 
     // Return the other branch of the stream to the client
+    const responseHeaders = new Headers(result.headers)
+    if (onboardingCategoriesHeader) {
+      responseHeaders.set('x-onboarding-categories', onboardingCategoriesHeader)
+    }
+
     return new Response(streamForClient, {
-      headers: result.headers
+      headers: responseHeaders
     })
 
   } catch (error: unknown) {

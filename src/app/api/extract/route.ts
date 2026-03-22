@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server'
+import { createClient } from '@/utils/supabase/server'
+import { cookies } from 'next/headers'
 import { generateObject } from 'ai'
 import { extractionPrompt } from '@/lib/prompts/extraction'
 import { updateMemory } from '@/lib/memory/updater'
@@ -35,9 +37,67 @@ export async function POST(req: Request) {
     // Write asynchronously to Supabase
     await updateMemory(userId, object as ExtractionOutput)
 
-    return NextResponse.json({ success: true, extraction: object })
+    // Resilient detection for filled categories
+    const cookieStore = await cookies()
+    const supabase = createClient(cookieStore)
+
+    const [profileRes, wmRes] = await Promise.all([
+      supabase.from('core_profiles').select('*').eq('user_id', userId).single(),
+      supabase.from('working_memory').select('*').eq('user_id', userId).single()
+    ])
+
+    const filledCategories = detectFilledCategories(object as ExtractionOutput, profileRes.data || null, wmRes.data || null)
+
+    return NextResponse.json({ success: true, extraction: object, filledCategories })
   } catch (error: unknown) {
     console.error("Extraction error:", error)
     return NextResponse.json({ error: error instanceof Error ? error.message : 'Unknown error' }, { status: 500 })
   }
+}
+
+interface CoreProfileData {
+  preferred_name?: string;
+  life_stage?: string;
+  primary_goal?: string;
+  primary_pain_point?: string;
+  morning_style?: string;
+  people_limit?: number;
+}
+
+interface WorkingMemoryData {
+  active_habits?: string[];
+}
+
+function detectFilledCategories(
+  extraction: ExtractionOutput,
+  existingProfile: CoreProfileData | null,
+  workingMemory: WorkingMemoryData | null
+): string[] {
+  const filled: string[] = []
+
+  if (existingProfile?.preferred_name || extraction.facts_learned?.some(f => f.category === 'personal' && f.fact.toLowerCase().includes('name'))) {
+    filled.push('name')
+  }
+  if (existingProfile?.life_stage || extraction.facts_learned?.some(f => f.category === 'personal')) {
+    filled.push('life_stage')
+  }
+  if ((extraction.life_areas_mentioned?.length ?? 0) > 0) {
+    filled.push('primary_areas')
+  }
+  if ((extraction.people_mentioned?.length ?? 0) > 0) {
+    filled.push('key_people')
+  }
+  // User explicitly asked to check working_memory.active_habits
+  if (existingProfile?.morning_style || (workingMemory?.active_habits?.length ?? 0) > 0) {
+    filled.push('morning_style')
+    filled.push('daily_rhythm')
+  }
+  if (existingProfile?.primary_goal || extraction.facts_learned?.some(f => f.fact.toLowerCase().includes('goal'))) {
+    filled.push('primary_goal')
+  }
+  if (existingProfile?.primary_pain_point || extraction.facts_learned?.some(f => f.fact.toLowerCase().includes('slip') || f.fact.toLowerCase().includes('struggle'))) {
+    filled.push('primary_pain')
+  }
+
+  return filled
 }
