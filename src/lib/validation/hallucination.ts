@@ -22,19 +22,60 @@ interface ValidationResult {
 }
 
 /**
- * Extract all quoted names from a text string
+ * Extract all quoted names from a text string that appear in a person-reference context
  */
 function extractNames(text: string): string[] {
-  // Match capitalized multi-word names (e.g. "John Smith", "Ada")
   const namePattern = /\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*)\b/g
-  const matches = text.match(namePattern) || []
-  // Filter out common English words that happen to be capitalized
-  const commonWords = new Set(['The', 'This', 'That', 'What', 'When', 'Where', 'How', 'Why', 
+  
+  const neverNames = new Set([
+    'The', 'This', 'That', 'What', 'When', 'Where', 'How', 'Why', 
     'Hello', 'Hey', 'Morning', 'Evening', 'Today', 'Tomorrow', 'Yesterday', 
     'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
     'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
-    'September', 'October', 'November', 'December', 'SabiOS', 'Sabi'])
-  return matches.filter(name => !commonWords.has(name))
+    'September', 'October', 'November', 'December', 
+    'Sabi', 'SabiOS', 'Sabios', 'Theraptly', 'Vertex', 'Supabase', 'Vercel', 'Next', 'React',
+    'Google', 'Apple', 'Microsoft', 'Notion', 'Slack', 'Zoom', 'Paystack',
+    'I', 'He', 'She', 'It', 'We', 'They', 'A', 'An', 'And', 'But', 'Or', 'For', 'Nor', 'Yet', 'So',
+    'Yes', 'No', 'Okay', 'Ok'
+  ])
+
+  const precedingKeywords = new Set([
+    'told', 'asked', 'called', 'messaged', 'update', 'updated', 
+    'with', 'from', 'for', 'to', 'about', 'met', 'saw', 'contact', 'contacted',
+    'hi', 'hello', 'hey', 'dear', 'and'
+  ])
+
+  const extractedNames = new Set<string>()
+  let match
+  
+  while ((match = namePattern.exec(text)) !== null) {
+    const name = match[1]
+    
+    // Check if blacklisted
+    const firstWord = name.split(' ')[0]
+    if (neverNames.has(name) || neverNames.has(firstWord)) continue
+
+    const textBefore = text.slice(0, match.index).trim()
+    const lastWordMatch = textBefore.match(/\b([a-zA-Z]+)[\s,:]*$/)
+    
+    // If it's at the very beginning of the string, or right after punctuation
+    if (!lastWordMatch) {
+      extractedNames.add(name)
+      continue
+    }
+
+    const prevWord = lastWordMatch[1].toLowerCase()
+    
+    // Only extract if preceded by a known person-action keyword or it looks likely it's a list continuing
+    if (precedingKeywords.has(prevWord)) {
+      extractedNames.add(name)
+    } else if (textBefore.match(/,\s*(?:and\s*)?$/i)) {
+      // "with John, Mary, and Steve" - comma sequences
+      extractedNames.add(name)
+    }
+  }
+  
+  return Array.from(extractedNames)
 }
 
 /**

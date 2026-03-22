@@ -47,7 +47,13 @@ export default function ChatPage() {
   }, [])
 
   const { messages, setMessages, sendMessage, status } = useChat({
-    transport: new TextStreamChatTransport({ api: '/api/chat', body: { mode: 'freeform', conversationId: 'today-conversation' } }),
+    transport: new TextStreamChatTransport({ 
+      api: '/api/chat', 
+      body: { 
+        mode: storeMessages.length === 0 ? 'morning_briefing' : 'freeform', 
+        conversationId: 'today-conversation' 
+      } 
+    }),
     onFinish: async ({ message, messages: allMessages }) => {
       const text = getMessageText(message)
       console.log('1. [Stream Finished]:', text)

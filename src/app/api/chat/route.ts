@@ -39,12 +39,16 @@ export async function POST(req: Request) {
       console.error('[CHAT] Failed to persist user message:', err)
     )
 
-    // 1. Build Memory Package, Calendar Events, and Pending Facts in parallel
     const [memory, calendarEvents, pendingFacts] = await Promise.all([
       buildMemoryPackage(user.id),
       getTodayEvents(),
       getPendingFacts(user.id)
     ])
+
+    console.log('\n===================[ CHAT INJECTION TRACE ]===================')
+    console.log('[CHAT] Target Generation Mode:', mode)
+    console.log('[CHAT] Memory Package Body:\n', JSON.stringify(memory, null, 2))
+    console.log('==============================================================\n')
 
     // 2. Generate the strict System Context Prompt
     const context = getConversationPrompt({
