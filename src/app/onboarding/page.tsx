@@ -10,12 +10,15 @@ import { SabiBubble } from '@/components/chat/SabiBubble'
 import { UserBubble } from '@/components/chat/UserBubble'
 import { TypingIndicator } from '@/components/chat/TypingIndicator'
 
-/** Extract plain text from a UIMessage's parts array */
+/** Extract plain text from a UIMessage */
 function getMessageText(m: UIMessage): string {
-  return m.parts
-    .filter((p): p is { type: 'text'; text: string } => p.type === 'text')
-    .map(p => p.text)
-    .join('')
+  if (m.parts && m.parts.length > 0) {
+    return m.parts
+      .filter((p): p is { type: 'text'; text: string } => p.type === 'text')
+      .map(p => p.text)
+      .join('')
+  }
+  return ('content' in m ? (m as any).content : '') || ''
 }
 
 export default function OnboardingPage() {

@@ -15,7 +15,23 @@ export async function POST(req: Request) {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-    const { messages, conversationId, mode = 'freeform' } = await req.json()
+    const { messages: rawMessages, conversationId, mode = 'freeform' } = await req.json()
+    
+    // Normalize incoming messages to ensure 'content' string is present for AI SDK
+    const messages = rawMessages.map((m: any) => {
+      let content = m.content;
+      if (!content && m.parts) {
+        content = m.parts
+          .filter((p: any) => p.type === 'text')
+          .map((p: any) => p.text)
+          .join('')
+      }
+      return {
+        role: m.role,
+        content: content || ''
+      }
+    })
+
     const lastUserMessage = messages[messages.length - 1]?.content || ''
 
     // --- PERSIST user message ---

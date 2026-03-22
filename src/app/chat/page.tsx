@@ -17,12 +17,15 @@ import { TaskCard } from '@/components/cards/TaskCard'
 import { ModalSheet } from '@/components/modals/ModalSheet'
 import { SingleChoice } from '@/components/modals/SingleChoice'
 
-/** Extract plain text from a UIMessage's parts array */
+/** Extract plain text from a UIMessage */
 function getMessageText(m: UIMessage): string {
-  return m.parts
-    .filter((p): p is { type: 'text'; text: string } => p.type === 'text')
-    .map(p => p.text)
-    .join('')
+  if (m.parts && m.parts.length > 0) {
+    return m.parts
+      .filter((p): p is { type: 'text'; text: string } => p.type === 'text')
+      .map(p => p.text)
+      .join('')
+  }
+  return ('content' in m ? (m as any).content : '') || ''
 }
 
 export default function ChatPage() {
