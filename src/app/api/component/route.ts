@@ -1,29 +1,30 @@
 import { NextResponse } from 'next/server'
 import { generateObject } from 'ai'
-import { componentPrompt } from '@/lib/prompts/component'
+import { google } from '@ai-sdk/google'
 import { z } from 'zod'
-import { getGeminiModel } from '@/lib/gemini/conversation'
-import { buildMemoryPackage } from '@/lib/memory/assembler'
+import { componentPrompt } from '@/lib/prompts/component'
 
 export async function POST(req: Request) {
   try {
-    const { message, userId, sabiResponse } = await req.json()
+    const { messages, sabiResponse } = await req.json()
 
-    // Pass everything to Gemini to decide if we pop a UI card
-    const memory = await buildMemoryPackage(userId)
-    const promptText = `USER MESSAGE: "${message}"\nMEMORY: ${JSON.stringify(memory)}${sabiResponse ? `\nSABI RESPONSE: "${sabiResponse}"` : ''}`
+    // Grab the last user message
+    const lastUserMessage = messages[messages.length - 1]?.content || ''
+    
+    // Combine context
+    const textContext = `USER MESSAGE: ${lastUserMessage}\nSABI RESPONSE: ${sabiResponse || ''}`
 
     const { object } = await generateObject({
-      model: getGeminiModel(),
+      model: google('gemini-2.5-flash'),
       system: componentPrompt,
-      prompt: promptText,
+      prompt: textContext,
       schema: z.object({
         render_component: z.boolean(),
         component_type: z.enum([
           'choice_card', 'task_drop', 'reminder_confirm', 
           'focus_block', 'people_ping', 'brain_dump', 
-          'day_summary', 'upgrade_card'
-        ]).optional(),
+          'day_summary', 'upgrade_card', 'null'
+        ]),
         component_data: z.object({
           title: z.string().optional(),
           subtitle: z.string().optional(),
@@ -45,26 +46,49 @@ export async function POST(req: Request) {
     })
 
     const finalComponent = object
-    if (finalComponent.component_type === 'choice_card' && sabiResponse) {
-      const opts = finalComponent.component_data?.options || []
-      const isGeneric = opts.length === 0 || (opts.length <= 2 && opts.some(o => ['yes', 'no'].includes(o.toLowerCase())))
-      if (isGeneric) {
-        // Simple extraction: split by commas, "or", or newlines
-        const cleaned = sabiResponse.replace(/[?.!]/g, '')
-        let extracted: string[] = []
-        if (cleaned.includes('\n')) {
-          extracted = cleaned.split('\n').map((s: string) => s.replace(/^- /, '').trim()).filter((s: string) => s.length > 0)
-        } else if (cleaned.includes(',')) {
-          extracted = cleaned.split(/,|\bor\b/).map((s: string) => s.trim()).filter((s: string) => s.length > 0)
-        } else if (cleaned.includes(' or ')) {
-          extracted = cleaned.split(' or ').map((s: string) => s.trim()).filter((s: string) => s.length > 0)
+    
+    // Fallback extraction logic for choice cards
+    if (finalComponent.render_component && finalComponent.component_type === 'choice_card') {
+      const options = finalComponent.component_data?.options ?? []
+      
+      // Detect bad options — too long or are questions
+      const hasBadOptions = Array.isArray(options) && options.some((opt: string) => 
+        opt.length > 50 || opt.endsWith('?') || opt.includes('*')
+      )
+      
+      if (hasBadOptions || !Array.isArray(options) || options.length === 0) {
+        if (!finalComponent.component_data) {
+          finalComponent.component_data = {}
         }
         
-        if (extracted.length >= 2) {
-          finalComponent.component_data = {
-            ...finalComponent.component_data,
-            options: extracted.slice(0, 4).map((s: string) => s.charAt(0).toUpperCase() + s.slice(1))
+        // Extract real options from the AI response
+        // Look for yes/no questions first
+        if (sabiResponse && sabiResponse.includes('?')) {
+          const question = sabiResponse.split('?')[0]
+          
+          // If it's a yes/no question
+          if (question.toLowerCase().includes('are you') || 
+              question.toLowerCase().includes('do you') ||
+              question.toLowerCase().includes('can you') ||
+              question.toLowerCase().includes('will you')) {
+            finalComponent.component_data.options = ['Yes', 'Not yet', 'Need more context']
           }
+          // If it mentions specific items
+          else {
+            // Extract capitalised proper nouns and task names as options
+            const words = sabiResponse.match(/\b[A-Z][a-z]+(?:\s[A-Z][a-z]+)*/g) ?? []
+            const filtered = words.filter((w: string) => 
+              w.length > 2 && 
+              !['The', 'So', 'And', 'But', 'Or', 'SabiOS'].includes(w)
+            )
+            if (filtered.length >= 2) {
+              finalComponent.component_data.options = filtered.slice(0, 3)
+            } else {
+              finalComponent.component_data.options = ['Yes', 'Not yet', 'Something else']
+            }
+          }
+        } else {
+          finalComponent.component_data.options = ['Yes', 'Not yet', 'Something else']
         }
       }
     }

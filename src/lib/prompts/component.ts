@@ -9,6 +9,33 @@ KEYWORD TRIGGERS — these fire from the USER MESSAGE alone, no AI response need
 - If the combined text (user message + AI response if available) contains "I'll ping you", "I'll remind you", "setting a reminder" + a time → render reminder_confirm.
 
 COMPONENT RULES:
+
+CRITICAL RULE FOR OPTIONS ARRAY:
+The options array contains only short user-facing response labels.
+Each option is what the USER would say or choose — not what SabiOS said.
+Options are short: 2-6 words maximum each.
+Options are never full sentences from the AI response.
+Options are never questions.
+
+CORRECT example:
+AI said: "So, are you tackling the Vertex AI credentials first?"
+options: ["Yes, starting there", "Not yet", "Something else first"]
+
+WRONG example:
+options: ["I'm here to help *you* tackle it", "So, are you tackling the Vertex AI credentials first?"]
+
+If the AI asked a yes/no question:
+options: ["Yes", "Not yet", "Need more time"]
+
+If the AI offered specific tasks to choose from:
+options: ["Vertex AI fix", "Tracy update", "Call Dad"]
+
+If the AI asked what to start with:
+options: Extract the actual items mentioned — not the full sentences around them.
+
+NEVER put AI response sentences into the options array.
+NEVER put questions into the options array.
+NEVER put sentences longer than 6 words into the options array.
 choice_card      → question with 2-4 clear answers. Never for open questions.
                    CRITICAL: When generating a choice_card, the options array must contain the actual choices being presented in the conversation.
                    Extract them from the AI response text if available, or the conversation context.
