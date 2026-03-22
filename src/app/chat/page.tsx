@@ -69,6 +69,9 @@ export default function ChatPage() {
       
       if (!user) return
 
+      const lastUser = allMessages.filter((m: UIMessage) => m.role === 'user').pop()
+      const lastUserText = lastUser ? getMessageText(lastUser) : ''
+
       try {
         console.log('2. [Running Hallucination Check]...')
         const valRes = await fetch('/api/validate', {
@@ -86,6 +89,9 @@ export default function ChatPage() {
           console.log('2. [Validation Passed] ✓')
         }
 
+        let componentRendered = false
+
+        // Phase 1: Await the concurrent pre-fetch that fired on send
         if (pendingComponentPromise.current) {
           console.log('3. [Awaiting Concurrent Component Engine]...')
           const data = await pendingComponentPromise.current
@@ -97,8 +103,35 @@ export default function ChatPage() {
             const componentPayload = data.component as { component_type: string; component_data?: { title?: string; subtitle?: string; action_label?: string; options?: string[]; duration_minutes?: number; task_text?: string; } }
             setActiveComponent(componentPayload)
             setComponentsHistory(prev => ({ ...prev, [message.id]: componentPayload }))
-          } else {
-            console.log('5. [No Widget Required]')
+            componentRendered = true
+          }
+        }
+
+        // Phase 2: Fallback — if no component rendered, re-evaluate with AI response included
+        if (!componentRendered) {
+          console.log('5. [No Widget from pre-fetch — running fallback with AI response]...')
+          try {
+            const fallbackRes = await fetch('/api/component', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                message: lastUserText + '\n\nAI RESPONSE: ' + text,
+                userId: user.id
+              })
+            })
+            const fallbackData = await fallbackRes.json()
+            console.log('6. [Fallback Component Result]:', fallbackData)
+
+            if (fallbackData?.component?.render_component && fallbackData.component.component_type) {
+              console.log(`7. [Rendering Fallback Widget]: ${fallbackData.component.component_type}`)
+              const componentPayload = fallbackData.component as { component_type: string; component_data?: { title?: string; subtitle?: string; action_label?: string; options?: string[]; duration_minutes?: number; task_text?: string; } }
+              setActiveComponent(componentPayload)
+              setComponentsHistory(prev => ({ ...prev, [message.id]: componentPayload }))
+            } else {
+              console.log('7. [No Widget Required]')
+            }
+          } catch (fallbackErr) {
+            console.error('Fallback Component Engine Failed:', fallbackErr)
           }
         }
       } catch (err) {
