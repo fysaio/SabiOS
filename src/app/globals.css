@@ -28,8 +28,11 @@
 }
 
 html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
   height: 100%;
-  background: var(--ww);
+  background: #2A1E14;
   font-family: 'Outfit', sans-serif;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
