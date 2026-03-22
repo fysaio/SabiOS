@@ -7,6 +7,7 @@ import { StatusBar } from '@/components/layout/StatusBar'
 import { TabBar } from '@/components/layout/TabBar'
 import { StreakDots } from '@/components/ui/StreakDots'
 
+export const dynamic = 'force-dynamic'
 interface AboutData {
   profile:       Record<string, string | boolean | null>
   lifeAreas:     Array<{ name: string; category: string }>

@@ -14,6 +14,7 @@ import { TypingIndicator } from '@/components/chat/TypingIndicator'
 import { ONBOARDING_CATEGORIES, calculateProgress, getMissingCategories } from '@/lib/onboarding/progress'
 import { getUnlockMessage } from '@/lib/onboarding/copy'
 
+export const dynamic = 'force-dynamic'
 /** Extract plain text from a UIMessage */
 function getMessageText(m: UIMessage): string {
   if (m.parts && m.parts.length > 0) {

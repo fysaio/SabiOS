@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { useRouter } from 'next/navigation'
 
+export const dynamic = 'force-dynamic'
 const FEATURES = [
   { dot: 'var(--tc)', text: "1 full year of memory \u2014 everything you've ever told SabiOS" },
   { dot: 'var(--bl)', text: 'Unlimited people tracking with full contact history' },

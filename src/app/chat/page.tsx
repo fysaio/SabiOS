@@ -24,6 +24,8 @@ import { PartialOnboardingBanner } from '@/components/chat/PartialOnboardingBann
 import { ModalSheet } from '@/components/modals/ModalSheet'
 import { SingleChoice } from '@/components/modals/SingleChoice'
 
+export const dynamic = 'force-dynamic'
+
 /** Extract plain text from a UIMessage */
 function getMessageText(m: UIMessage): string {
   if (m.parts && m.parts.length > 0) {
