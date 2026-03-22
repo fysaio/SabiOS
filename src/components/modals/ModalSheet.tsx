@@ -47,7 +47,6 @@ export function ModalSheet({
             style={{
               position: 'absolute', inset: 0,
               background: 'rgba(26,22,16,.28)',
-              backdropFilter: 'blur(4px)',
             }}
           />
 
