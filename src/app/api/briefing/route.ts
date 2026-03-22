@@ -63,13 +63,13 @@ CALENDAR EVENTS:
 ${JSON.stringify(calendarEvents)}
 
 YESTERDAY'S SUMMARY:
-${memory.working?.yesterday_summary || 'No data from yesterday'}
+${memory.recent?.yesterday_summary || 'No data from yesterday'}
 
 OPEN TASKS:
-${JSON.stringify(memory.working?.open_tasks || [])}
+${JSON.stringify(memory.today?.priorities || [])}
 
 CARRIED ITEMS:
-${JSON.stringify(memory.working?.carried_items || [])}`,
+${JSON.stringify(memory.recent?.carried_items || [])}`,
       schema: z.object({
         greeting: z.string().describe('One-line personalized greeting'),
         summary: z.string().describe('2-3 sentence summary of what matters today'),

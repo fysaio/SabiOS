@@ -10,7 +10,7 @@ export function ErrorState({ onRetry }: { onRetry: () => void }) {
         display: 'flex', justifyContent: 'space-between', alignItems: 'center',
       }}>
         <p style={{ fontSize: 13, color: 'var(--red)', margin: 0 }}>
-          That didn't go through. Give me a second.
+          That didn&apos;t go through. Give me a second.
         </p>
         <button onClick={onRetry} style={{
           fontSize: 12, fontWeight: 700, color: 'var(--red)',

@@ -46,6 +46,7 @@ export async function POST(req: Request) {
       }),
     })
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let finalComponent = object as any
     // Block 1 — Clean contaminated options
     if (finalComponent?.render_component && finalComponent?.component_data?.options) {

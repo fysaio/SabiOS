@@ -1,7 +1,7 @@
 import { generateObject } from 'ai'
 import { getGeminiModel } from './conversation'
 import { componentDecisionSchema } from '@/lib/validation/component'
-import { componentPrompt } from '@/lib/prompts/component'
+import { COMPONENT_SYSTEM_PROMPT } from '@/lib/prompts/component'
 
 /**
  * Run the component decision call.
@@ -16,7 +16,7 @@ export async function runComponentDecision(input: {
 }) {
   const { object } = await generateObject({
     model: getGeminiModel(),
-    system: componentPrompt,
+    system: COMPONENT_SYSTEM_PROMPT,
     prompt: `Given this exchange, what component should I render?
 
 USER MESSAGE: "${input.message}"

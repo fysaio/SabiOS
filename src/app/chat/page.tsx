@@ -35,7 +35,7 @@ type Task = any
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Person = any
 
-export function buildBriefingSteps(
+function buildBriefingSteps(
   wm: WorkingMemory | null,
   userData: { name: string | null; streak_count: number } | null,
   openTasks: Task[] | null,

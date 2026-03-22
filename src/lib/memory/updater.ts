@@ -54,7 +54,7 @@ export async function updateMemory(userId: string, extraction: ExtractionOutput,
 
   // After processing all people_mentioned from extraction:
   for (const person of extraction.people_mentioned ?? []) {
-    const p = person as any;
+    const p = person as { contacted?: boolean; contact_type?: string; name?: string; context?: string };
     if (p.contacted && p.contact_type && p.name) {
       const { data: pData } = await supabase
         .from('people').select('id')

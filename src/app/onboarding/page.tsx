@@ -13,7 +13,6 @@ import { SabiBubble } from '@/components/chat/SabiBubble'
 import { UserBubble } from '@/components/chat/UserBubble'
 import { TypingIndicator } from '@/components/chat/TypingIndicator'
 import { ONBOARDING_CATEGORIES, calculateProgress, getMissingCategories } from '@/lib/onboarding/progress'
-import { getUnlockMessage } from '@/lib/onboarding/copy'
 
 /** Extract plain text from a UIMessage */
 function getMessageText(m: UIMessage): string {
