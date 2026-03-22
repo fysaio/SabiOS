@@ -42,6 +42,8 @@ export function SabiBubble({ text, delay = 0, isStreaming = false }: SabiBubbleP
             fontWeight: 400,
             margin: 0,
             whiteSpace: 'pre-wrap',
+            wordBreak: 'break-word',
+            overflowWrap: 'anywhere',
           }}
           dangerouslySetInnerHTML={{
             __html: text
