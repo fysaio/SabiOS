@@ -1,4 +1,5 @@
 'use client'
+export const dynamic = 'force-dynamic'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useRouter } from 'next/navigation'
@@ -8,7 +9,6 @@ import { TypingIndicator } from '@/components/chat/TypingIndicator'
 import { InputBar } from '@/components/layout/InputBar'
 import { DaySummary } from '@/components/cards/DaySummary'
 
-export const dynamic = 'force-dynamic'
 interface Msg { id: string; role: 'sabi' | 'user'; text: string }
 
 export default function WrapPage() {

@@ -1,4 +1,5 @@
 'use client'
+export const dynamic = 'force-dynamic'
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useRouter } from 'next/navigation'
@@ -7,7 +8,6 @@ import { StatusBar } from '@/components/layout/StatusBar'
 import { TabBar } from '@/components/layout/TabBar'
 import { StreakDots } from '@/components/ui/StreakDots'
 
-export const dynamic = 'force-dynamic'
 interface AboutData {
   profile:       Record<string, string | boolean | null>
   lifeAreas:     Array<{ name: string; category: string }>
@@ -81,13 +81,19 @@ export default function AboutPage() {
   const [data, setData] = useState<AboutData | null>(null)
   const [loading, setLoading] = useState(true)
 
-  const supabase = createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-  )
-
   useEffect(() => {
     const load = async () => {
+      if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+        console.error('Supabase env vars missing')
+        setLoading(false)
+        return
+      }
+
+      const supabase = createBrowserClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL,
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+      )
+
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return
 

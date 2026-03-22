@@ -1,4 +1,5 @@
 'use client'
+export const dynamic = 'force-dynamic'
 import { useEffect, useState, useCallback, Suspense } from 'react'
 import { motion } from 'framer-motion'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -7,7 +8,6 @@ import { ModalSheet } from '@/components/modals/ModalSheet'
 import { SingleChoice } from '@/components/modals/SingleChoice'
 import { StreakDots } from '@/components/ui/StreakDots'
 
-export const dynamic = 'force-dynamic'
 function FocusContent() {
   const router = useRouter()
   const params = useSearchParams()

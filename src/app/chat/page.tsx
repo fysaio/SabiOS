@@ -1,4 +1,5 @@
 'use client'
+export const dynamic = 'force-dynamic'
 import { useState, useRef, useEffect } from 'react'
 import { useChat, type UIMessage } from '@ai-sdk/react'
 import { TextStreamChatTransport } from 'ai'
@@ -24,8 +25,6 @@ import { PartialOnboardingBanner } from '@/components/chat/PartialOnboardingBann
 import { ModalSheet } from '@/components/modals/ModalSheet'
 import { SingleChoice } from '@/components/modals/SingleChoice'
 
-export const dynamic = 'force-dynamic'
-
 /** Extract plain text from a UIMessage */
 function getMessageText(m: UIMessage): string {
   if (m.parts && m.parts.length > 0) {
@@ -40,8 +39,6 @@ function getMessageText(m: UIMessage): string {
 function ChatContent() {
   const scrollRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
-  const supabase = createClient()
-  const authRef = useRef(supabase.auth)
   const [user, setUser] = useState<{ id: string; email?: string } | null>(null)
   
   type ComponentData = { title?: string; subtitle?: string; action_label?: string; options?: string[]; duration_minutes?: number; task_text?: string; task_urgency?: string; suggested_time?: string; person_name?: string; upgrade_feature?: string; current_usage?: string; [key: string]: unknown }
@@ -68,7 +65,8 @@ function ChatContent() {
   const [showWrapBanner, setShowWrapBanner] = useState(false)
 
   useEffect(() => {
-    authRef.current.getUser().then(({ data }) => setUser(data?.user ? { id: data.user.id, email: data.user.email ?? undefined } : null))
+    const supabase = createClient()
+    supabase.auth.getUser().then(({ data }) => setUser(data?.user ? { id: data.user.id, email: data.user.email ?? undefined } : null))
   }, [])
 
   const { messages, setMessages, sendMessage, status } = useChat({
@@ -184,7 +182,8 @@ function ChatContent() {
       return
     }
     
-    authRef.current.getUser().then(async ({ data }) => {
+    const supabase = createClient()
+    supabase.auth.getUser().then(async ({ data }) => {
       if (data?.user) {
         try {
           const res = await fetch('/api/chat/history')

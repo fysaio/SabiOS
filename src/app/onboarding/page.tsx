@@ -1,4 +1,5 @@
 'use client'
+export const dynamic = 'force-dynamic'
 import { useRef, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useChat, type UIMessage } from '@ai-sdk/react'
@@ -14,7 +15,6 @@ import { TypingIndicator } from '@/components/chat/TypingIndicator'
 import { ONBOARDING_CATEGORIES, calculateProgress, getMissingCategories } from '@/lib/onboarding/progress'
 import { getUnlockMessage } from '@/lib/onboarding/copy'
 
-export const dynamic = 'force-dynamic'
 /** Extract plain text from a UIMessage */
 function getMessageText(m: UIMessage): string {
   if (m.parts && m.parts.length > 0) {
@@ -30,13 +30,13 @@ export default function OnboardingPage() {
   const router = useRouter()
   const scrollRef = useRef<HTMLDivElement>(null)
   
-  const supabase = createClient()
   const [categories, setCategories] = useState(ONBOARDING_CATEGORIES)
   const [unlocked, setUnlocked] = useState(false)
   const progress = calculateProgress(categories)
 
   // Fetch saved progress on mount
   useEffect(() => {
+    const supabase = createClient()
     supabase.auth.getUser().then(({ data }) => {
       if (data?.user) {
         supabase.from('users').select('onboarding_progress').eq('id', data.user.id).single()
@@ -53,7 +53,7 @@ export default function OnboardingPage() {
           })
       }
     })
-  }, [supabase])
+  }, [])
 
   const updateProgress = async (filledKeys: string[]) => {
     let newCats = categories
