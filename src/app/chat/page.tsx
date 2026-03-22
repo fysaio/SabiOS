@@ -3,7 +3,7 @@ import { useState, useRef, useEffect } from 'react'
 import { useChat, type UIMessage } from '@ai-sdk/react'
 import { TextStreamChatTransport } from 'ai'
 import { createClient } from '@/utils/supabase/client'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { PhoneFrame } from '@/components/layout/PhoneFrame'
 import { StatusBar } from '@/components/layout/StatusBar'
 import { TabBar } from '@/components/layout/TabBar'
@@ -16,6 +16,8 @@ import { Suspense } from 'react'
 
 // UI Modals / Cards
 import { TaskCard } from '@/components/cards/TaskCard'
+import { PeoplePing } from '@/components/cards/PeoplePing'
+import { BrainDump } from '@/components/cards/BrainDump'
 import { PartialOnboardingBanner } from '@/components/chat/PartialOnboardingBanner'
 import { ModalSheet } from '@/components/modals/ModalSheet'
 import { SingleChoice } from '@/components/modals/SingleChoice'
@@ -31,7 +33,7 @@ function getMessageText(m: UIMessage): string {
   return ('content' in m ? (m as { content?: string }).content : '') || ''
 }
 
-export default function ChatPage() {
+function ChatContent() {
   const scrollRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
   const supabase = createClient()
@@ -52,6 +54,12 @@ export default function ChatPage() {
 
   const { messages: storeMessages, setMessages: setStoreMessages } = useChatStore()
   const [isReady, setIsReady] = useState(false)
+  const searchParams = useSearchParams()
+
+  // Briefing step counter
+  const [briefingStep, setBriefingStep] = useState(0)
+  const briefingTotal = 3
+  const chatMode = storeMessages.length === 0 ? 'morning_briefing' : 'freeform'
 
   useEffect(() => {
     authRef.current.getUser().then(({ data }) => setUser(data?.user ? { id: data.user.id, email: data.user.email ?? undefined } : null))
@@ -61,7 +69,7 @@ export default function ChatPage() {
     transport: new TextStreamChatTransport({ 
       api: '/api/chat', 
       body: { 
-        mode: storeMessages.length === 0 ? 'morning_briefing' : 'freeform', 
+        mode: chatMode, 
         conversationId: 'today-conversation' 
       } 
     }),
@@ -140,6 +148,25 @@ export default function ChatPage() {
     }
   })
 
+  // Handle return from focus session
+  const sessionHandled = useRef(false)
+  useEffect(() => {
+    if (sessionHandled.current) return
+    const session = searchParams.get('session')
+    const sessionTask = searchParams.get('task')
+    const answer = searchParams.get('answer')
+    const duration = searchParams.get('duration') ?? '25'
+
+    if (session === 'complete' && sessionTask) {
+      sessionHandled.current = true
+      const outcomeMsg = answer
+        ? `I just finished a ${duration}-minute focus block on "${sessionTask}". Result: ${answer}`
+        : `I just finished a ${duration}-minute focus block on "${sessionTask}".`
+      setTimeout(() => sendMessage({ text: outcomeMsg }), 500)
+      window.history.replaceState({}, '', '/chat')
+    }
+  }, [searchParams, sendMessage])
+
   const isStreaming = status === 'streaming' || status === 'submitted'
 
   // Load from store or DB on mount
@@ -199,19 +226,42 @@ export default function ChatPage() {
 
   /** Handle a component decision — auto-navigate for focus_block with known duration */
   const handleComponentDecision = (payload: ComponentPayload, messageId: string) => {
-    if (payload.component_type === 'focus_block' && payload.component_data?.duration_minutes) {
-      // Duration already known — go straight to focus screen
-      console.log(`[Auto-navigating to Focus]: ${payload.component_data.duration_minutes} min`)
-      router.push(`/focus?duration=${payload.component_data.duration_minutes}&task=${encodeURIComponent(payload.component_data?.task_text ?? 'Focus session')}`)
-      return
+    switch (payload.component_type) {
+      case 'focus_block': {
+        if (payload.component_data?.duration_minutes) {
+          console.log(`[Auto-navigating to Focus]: ${payload.component_data.duration_minutes} min`)
+          router.push(`/focus?duration=${payload.component_data.duration_minutes}&task=${encodeURIComponent(payload.component_data?.task_text ?? 'Focus session')}`)
+          return
+        }
+        setActiveComponent(payload)
+        setComponentsHistory(prev => ({ ...prev, [messageId]: payload }))
+        break
+      }
+      case 'people_ping': {
+        // Render inline, not as modal
+        setComponentsHistory(prev => ({ ...prev, [messageId]: payload }))
+        break
+      }
+      case 'day_summary': {
+        router.push('/wrap')
+        break
+      }
+      case 'brain_dump':
+      case 'choice_card':
+      case 'upgrade_card':
+      default: {
+        setActiveComponent(payload)
+        setComponentsHistory(prev => ({ ...prev, [messageId]: payload }))
+        // Increment briefing step for choice cards in morning briefing
+        if (payload.component_type === 'choice_card' && chatMode === 'morning_briefing') {
+          setBriefingStep(s => s + 1)
+        }
+        break
+      }
     }
-    // Otherwise show the component modal/card as normal
-    setActiveComponent(payload)
-    setComponentsHistory(prev => ({ ...prev, [messageId]: payload }))
   }
 
-  const isInlineComponent = (type: string) => ['task_drop', 'reminder_confirm'].includes(type)
-  const isModalComponent = (type: string) => ['choice_card', 'focus_block', 'upgrade_card'].includes(type)
+  const isModalComponent = (type: string) => ['choice_card', 'focus_block', 'upgrade_card', 'brain_dump'].includes(type)
 
   return (
     <PhoneFrame>
@@ -239,11 +289,29 @@ export default function ChatPage() {
               <div key={m.id} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {text && <SabiBubble text={text} />}
                 
-                {historyWidget && isInlineComponent(historyWidget.component_type) && (
+                {historyWidget && historyWidget.component_type === 'task_drop' && (
                   <TaskCard 
                     title={historyWidget.component_data?.title || 'Action Item'}
                     subtitle={historyWidget.component_data?.subtitle || ''}
                     pillLabel={historyWidget.component_data?.action_label || 'Handle it'}
+                    delay={0.1}
+                  />
+                )}
+                {historyWidget && historyWidget.component_type === 'reminder_confirm' && (
+                  <TaskCard 
+                    title={historyWidget.component_data?.title || 'Reminder'}
+                    subtitle={historyWidget.component_data?.subtitle || ''}
+                    pillLabel={historyWidget.component_data?.action_label || 'Set'}
+                    delay={0.1}
+                  />
+                )}
+                {historyWidget && historyWidget.component_type === 'people_ping' && (
+                  <PeoplePing
+                    name={historyWidget.component_data?.title || 'Someone'}
+                    relationship={historyWidget.component_data?.subtitle || ''}
+                    context={historyWidget.component_data?.task_text || ''}
+                    actionLabel={historyWidget.component_data?.action_label || 'Message them now'}
+                    onAction={() => handleComponentResponse(`I'll reach out to ${historyWidget.component_data?.title || 'them'} now`)}
                     delay={0.1}
                   />
                 )}
@@ -254,7 +322,10 @@ export default function ChatPage() {
         </div>
 
         {/* Dynamic Modals */}
-        <ModalSheet open={!!(activeComponent && isModalComponent(activeComponent.component_type))}>
+        <ModalSheet
+          open={!!(activeComponent && isModalComponent(activeComponent.component_type))}
+          counter={chatMode === 'morning_briefing' && activeComponent?.component_type === 'choice_card' ? `${briefingStep} of ${briefingTotal}` : undefined}
+        >
           {activeComponent?.component_type === 'choice_card' && (
             <SingleChoice 
               title={activeComponent.component_data?.title || 'Decision'}
@@ -274,6 +345,12 @@ export default function ChatPage() {
                 }
               }}
             />
+          )}
+          {activeComponent?.component_type === 'brain_dump' && (
+            <BrainDump onSubmit={(text) => {
+              setActiveComponent(null)
+              setTimeout(() => sendMessage({ text }), 350)
+            }} />
           )}
         </ModalSheet>
 
@@ -300,5 +377,13 @@ export default function ChatPage() {
         <TabBar />
       </div>
     </PhoneFrame>
+  )
+}
+
+export default function ChatPage() {
+  return (
+    <Suspense fallback={null}>
+      <ChatContent />
+    </Suspense>
   )
 }

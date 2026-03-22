@@ -8,6 +8,7 @@ interface ModalSheetProps {
   badgeLabel?: string
   badgeVariant?: 'single' | 'multi' | 'rank'
   question?: string
+  counter?: string
 }
 
 const BADGE = {
@@ -22,6 +23,7 @@ export function ModalSheet({
   badgeLabel,
   badgeVariant,
   question,
+  counter,
   children
 }: ModalSheetProps) {
   const b = BADGE[badgeVariant || 'single']
@@ -81,7 +83,7 @@ export function ModalSheet({
               alignItems: 'center',
               marginBottom: 8,
             }}>
-              {/* {counter && (
+              {counter && (
                 <span style={{
                   fontFamily: 'DM Mono, monospace',
                   fontSize: 10, fontWeight: 500,
@@ -89,7 +91,7 @@ export function ModalSheet({
                 }}>
                   {counter}
                 </span>
-              )} */}
+              )}
               <span style={{
                 fontSize: 9, fontWeight: 700,
                 letterSpacing: '1.2px', textTransform: 'uppercase',
