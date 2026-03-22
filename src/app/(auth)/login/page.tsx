@@ -19,13 +19,11 @@ export default function LoginPage() {
 
   return (
     <div style={{
-      width: '100vw', height: '100dvh',
-      background: 'var(--ww)',
+      width: '100%', height: '100dvh', background: 'var(--ww)',
+      position: 'fixed', inset: 0,
       display: 'flex', flexDirection: 'column',
       alignItems: 'center', justifyContent: 'center',
-      padding: '0 32px',
       fontFamily: 'Outfit, sans-serif',
-      position: 'relative', overflow: 'hidden',
     }}>
       {/* Ambient light blobs */}
       <div style={{

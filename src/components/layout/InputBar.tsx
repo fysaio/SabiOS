@@ -30,7 +30,7 @@ export function InputBar({
 
   return (
     <div style={{
-      padding: '10px 16px 32px',
+      padding: '10px 16px max(28px, calc(12px + env(safe-area-inset-bottom)))',
       borderTop: '1px solid var(--bd)',
       flexShrink: 0,
       background,

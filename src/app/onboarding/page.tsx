@@ -143,7 +143,16 @@ export default function OnboardingPage() {
 
   return (
     <PhoneFrame>
-      <div style={{ display: 'flex', flexDirection: 'column', height: '100dvh' }}>
+      <div style={{
+        width: '100%',
+        height: '100dvh',
+        background: 'var(--ww)',
+        position: 'fixed',
+        inset: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        fontFamily: 'Outfit, sans-serif',
+      }}>
         <StatusBar showProgress progressValue={progress} />
         
         <div 

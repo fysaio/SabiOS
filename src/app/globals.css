@@ -27,23 +27,35 @@
   --red-l:   #FFF0EE;
 }
 
-html, body {
+*, *::before, *::after {
+  box-sizing: border-box;
   margin: 0;
   padding: 0;
-  width: 100%;
+  -webkit-tap-highlight-color: transparent;
+  scrollbar-width: none;
+}
+*::-webkit-scrollbar { display: none; }
+
+html {
   height: 100%;
-  background: #2A1E14;
+  height: -webkit-fill-available;
+}
+
+body {
+  height: 100%;
+  min-height: 100dvh;
+  background: var(--ww);
   font-family: 'Outfit', sans-serif;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
 }
 
-* {
-  box-sizing: border-box;
-  -webkit-tap-highlight-color: transparent;
-  scrollbar-width: none;
+/* On mobile: pure full-screen app, no outer shell */
+@media (max-width: 480px) {
+  body {
+    background: var(--ww) !important;
+  }
 }
-*::-webkit-scrollbar { display: none; }
 
 /* Reusable utility classes */
 .font-mono { font-family: 'DM Mono', monospace; }

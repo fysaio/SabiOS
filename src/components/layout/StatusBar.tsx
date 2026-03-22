@@ -17,7 +17,7 @@ export function StatusBar({
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
-        padding: '14px 20px 6px',
+        padding: 'max(14px, env(safe-area-inset-top)) 20px 6px',
         flexShrink: 0,
         position: 'relative',
         zIndex: 10,
