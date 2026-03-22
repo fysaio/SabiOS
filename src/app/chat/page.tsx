@@ -39,6 +39,15 @@ export default function ChatPage() {
   const [activeComponent, setActiveComponent] = useState<{ component_type: string; component_data?: { title?: string; subtitle?: string; action_label?: string; options?: string[]; duration_minutes?: number; task_text?: string; } } | null>(null)
   const [componentsHistory, setComponentsHistory] = useState<Record<string, { component_type: string; component_data?: { title?: string; subtitle?: string; action_label?: string; options?: string[]; duration_minutes?: number; task_text?: string; } }>>({})
 
+  // Store the concurrent fetch promise during the stream
+  const pendingComponentPromise = useRef<Promise<{ 
+    component?: { 
+      render_component?: boolean; 
+      component_type?: string; 
+      component_data?: { title?: string; subtitle?: string; action_label?: string; options?: string[]; duration_minutes?: number; task_text?: string; };
+    } 
+  }> | null>(null)
+
   const { messages: storeMessages, setMessages: setStoreMessages } = useChatStore()
   const [isReady, setIsReady] = useState(false)
 
@@ -60,9 +69,6 @@ export default function ChatPage() {
       
       if (!user) return
 
-      const lastUser = allMessages.filter((m: UIMessage) => m.role === 'user').pop()
-      const lastUserText = lastUser ? getMessageText(lastUser) : ''
-
       try {
         console.log('2. [Running Hallucination Check]...')
         const valRes = await fetch('/api/validate', {
@@ -80,30 +86,23 @@ export default function ChatPage() {
           console.log('2. [Validation Passed] ✓')
         }
 
-        console.log('3. [Firing Component Engine]...')
-        const res = await fetch('/api/component', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            message: lastUserText,
-            sabiResponse: text,
-            extraction: {},
-            userId: user.id
-          })
-        })
-        
-        const data = await res.json()
-        console.log('4. [Component Engine Result]:', data)
+        if (pendingComponentPromise.current) {
+          console.log('3. [Awaiting Concurrent Component Engine]...')
+          const data = await pendingComponentPromise.current
+          pendingComponentPromise.current = null
+          console.log('4. [Component Engine Result]:', data)
 
-        if (data?.component?.render_component && data.component.component_type) {
-          console.log(`5. [Rendering Widget]: ${data.component.component_type}`)
-          setActiveComponent(data.component)
-          setComponentsHistory(prev => ({ ...prev, [message.id]: data.component }))
-        } else {
-          console.log('5. [No Widget Required]')
+          if (data?.component?.render_component && data.component.component_type) {
+            console.log(`5. [Rendering Widget]: ${data.component.component_type}`)
+            const componentPayload = data.component as { component_type: string; component_data?: { title?: string; subtitle?: string; action_label?: string; options?: string[]; duration_minutes?: number; task_text?: string; } }
+            setActiveComponent(componentPayload)
+            setComponentsHistory(prev => ({ ...prev, [message.id]: componentPayload }))
+          } else {
+            console.log('5. [No Widget Required]')
+          }
         }
       } catch (err) {
-        console.error("Component Engine Failed:", err)
+        console.error("Component or Validation Error:", err)
       }
     }
   })
@@ -229,6 +228,22 @@ export default function ChatPage() {
 
         <InputBar onSend={(text: string) => {
           console.log(`0. [User Types]: ${text}`)
+          
+          if (user?.id) {
+            console.log('0.5. [Firing Concurrent Component Engine]...')
+            pendingComponentPromise.current = fetch('/api/component', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                message: text,
+                userId: user.id
+              })
+            }).then(res => res.json()).catch(err => {
+              console.error("Concurrent Component Engine Failed:", err)
+              return null
+            })
+          }
+
           sendMessage({ text })
         }} disabled={isStreaming || !!activeComponent} />
         <TabBar />

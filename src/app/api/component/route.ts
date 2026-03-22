@@ -3,16 +3,19 @@ import { generateObject } from 'ai'
 import { componentPrompt } from '@/lib/prompts/component'
 import { z } from 'zod'
 import { getGeminiModel } from '@/lib/gemini/conversation'
+import { buildMemoryPackage } from '@/lib/memory/assembler'
 
 export async function POST(req: Request) {
   try {
-    const { message, sabiResponse, extraction } = await req.json()
+    const { message, userId } = await req.json()
 
     // Pass everything to Gemini to decide if we pop a UI card
+    const memory = await buildMemoryPackage(userId)
+
     const { object } = await generateObject({
       model: getGeminiModel(),
       system: componentPrompt,
-      prompt: `USER MESSAGE: "${message}"\nSABI RESPONSE: "${sabiResponse}"\nEXTRACTION: ${JSON.stringify(extraction)}`,
+      prompt: `USER MESSAGE: "${message}"\nMEMORY: ${JSON.stringify(memory)}`,
       schema: z.object({
         render_component: z.boolean(),
         component_type: z.enum([

@@ -5,7 +5,7 @@ Output only valid JSON.
 
 COMPONENT RULES:
 choice_card      → question with 2-4 clear answers. Never for open questions.
-                   CRITICAL: The 'options' array MUST extract the exact specific choices offered in the SABI RESPONSE (e.g., ["Tracy update", "Calling Dad"]). DO NOT use generic ["Yes", "No"] unless those are literally the only options offered.
+                   CRITICAL: The 'options' array MUST extract the exact specific choices implied directly by the USER MESSAGE and MEMORY context (e.g., ["Tracy update", "Calling Dad"]). DO NOT use generic ["Yes", "No"] unless absolutely necessary.
                    include choice_variant: "single" | "multi" | "rank"
 task_drop        → specific concrete task confirmed and ready to log.
                    "sort things out" → null. "submit Makinde report" → task_drop.
