@@ -1,5 +1,6 @@
 'use client'
 import { motion } from 'framer-motion'
+import { memo } from 'react'
 
 interface SabiBubbleProps {
   text: string
@@ -7,7 +8,10 @@ interface SabiBubbleProps {
   isStreaming?: boolean
 }
 
-export function SabiBubble({ text, delay = 0, isStreaming = false }: SabiBubbleProps) {
+// SabiSpeed optimization:
+// SabiBubble re-renders on every message append because parent messages array changes.
+// Wrapping in React.memo prevents re-rendering old messages where props (text, delay) haven't changed.
+export const SabiBubble = memo(function SabiBubble({ text, delay = 0, isStreaming = false }: SabiBubbleProps) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 10, scale: 0.97 }}
@@ -72,4 +76,4 @@ export function SabiBubble({ text, delay = 0, isStreaming = false }: SabiBubbleP
       </div>
     </motion.div>
   )
-}
+})
