@@ -80,7 +80,7 @@ export function TaskCard({
 
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <motion.button
-          whileTap={{ scale: 0.95 }}
+          whileTap={{ scale: 0.97 }}
           onClick={handleAdd}
           disabled={adding}
           style={{

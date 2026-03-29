@@ -68,7 +68,7 @@ export function PeoplePing({
       </p>
 
       <motion.button
-        whileTap={{ scale: 0.95 }}
+        whileTap={{ scale: 0.97 }}
         onClick={onAction}
         style={{
           display: 'inline-flex', alignItems: 'center',

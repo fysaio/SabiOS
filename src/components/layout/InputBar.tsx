@@ -69,7 +69,7 @@ export function InputBar({
         />
 
         <motion.button
-          whileTap={{ scale: 0.86 }}
+          whileTap={{ scale: 0.97 }}
           transition={{ type: 'spring', stiffness: 400, damping: 20 }}
           onClick={send}
           disabled={!hasText || disabled}

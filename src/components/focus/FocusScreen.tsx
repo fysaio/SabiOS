@@ -31,7 +31,7 @@ export function FocusScreen({ display, progress, taskText, onBreak }: FocusScree
       />
 
       <motion.button
-        whileTap={{ scale: 0.95 }}
+        whileTap={{ scale: 0.97 }}
         onClick={onBreak}
         style={{
           position: 'absolute', bottom: 50,
