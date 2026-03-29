@@ -4,12 +4,13 @@ import { createClient } from '@supabase/supabase-js'
 
 // This cron runs at midnight every day via Vercel Cron
 // It uses the service role key since there's no user session
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
+const getSupabaseClient = () => createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co',
+  process.env.SUPABASE_SERVICE_ROLE_KEY || 'placeholder'
 )
 
 export async function GET(req: Request) {
+  const supabase = getSupabaseClient()
   try {
     // Verify cron secret in production
     const authHeader = req.headers.get('authorization')
@@ -19,6 +20,9 @@ export async function GET(req: Request) {
 
     const today = new Date().toISOString().split('T')[0]
 
+    let activeConvosCount = 0
+    let activeUsersCount = 0
+
     // 1. Mark all active conversations as 'wrapped' for users who didn't do an evening wrap
     const { data: activeConvos } = await supabase
       .from('conversations')
@@ -27,6 +31,7 @@ export async function GET(req: Request) {
       .eq('wrap_completed', false)
 
     if (activeConvos && activeConvos.length > 0) {
+      activeConvosCount = activeConvos.length
       const ids = activeConvos.map(c => c.id)
       await supabase
         .from('conversations')
@@ -42,6 +47,7 @@ export async function GET(req: Request) {
       .select('id')
 
     if (activeUsers) {
+      activeUsersCount = activeUsers.length
       const tomorrow = new Date()
       tomorrow.setDate(tomorrow.getDate() + 1)
       const tomorrowStr = tomorrow.toISOString().split('T')[0]
@@ -71,8 +77,8 @@ export async function GET(req: Request) {
 
     return NextResponse.json({ 
       success: true, 
-      wrapped: activeConvos?.length || 0,
-      newConversations: activeUsers?.length || 0 
+      wrapped: activeConvosCount,
+      newConversations: activeUsersCount
     })
   } catch (error: unknown) {
     console.error('[CRON midnight-reset] Fatal error:', error)

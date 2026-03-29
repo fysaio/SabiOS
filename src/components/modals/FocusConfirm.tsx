@@ -1,6 +1,7 @@
 'use client'
 import { motion } from 'framer-motion'
 import { useRouter } from 'next/navigation'
+import { haptic } from '@/lib/haptics'
 
 interface FocusConfirmProps {
   taskName: string
@@ -13,6 +14,7 @@ export function FocusConfirm({ taskName, duration, context, onDismiss }: FocusCo
   const router = useRouter()
 
   const start = () => {
+    haptic('medium')
     onDismiss()
     setTimeout(() => {
       router.push(`/focus?task=${encodeURIComponent(taskName)}&duration=${duration}`)

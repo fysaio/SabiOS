@@ -1,17 +1,27 @@
 'use client'
 export const dynamic = 'force-dynamic'
 import { useEffect, useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { useRouter } from 'next/navigation'
 import { createBrowserClient } from '@supabase/ssr'
 import { StatusBar } from '@/components/layout/StatusBar'
 import { TabBar } from '@/components/layout/TabBar'
 import { StreakDots } from '@/components/ui/StreakDots'
+import { PersonDetail } from '@/components/about/PersonDetail'
+
+interface Person {
+  id: string
+  name: string
+  relationship_type: string | null
+  pending_action: string | null
+  contact_frequency?: string
+  last_contact_date?: string
+}
 
 interface AboutData {
   profile:       Record<string, string | boolean | null>
   lifeAreas:     Array<{ name: string; category: string }>
-  people:        Array<{ name: string; relationship_type: string | null; pending_action: string | null }>
+  people:        Array<Person>
   habits:        Array<{ habit: string; streak: number }>
   plan:          string
   isPro:         boolean
@@ -82,34 +92,7 @@ export default function AboutPage() {
   const [data, setData] = useState<AboutData | null>(null)
   const [loading, setLoading] = useState(true)
 
-  const [expandedPerson, setExpandedPerson] = useState<string | null>(null)
-  const [personLogs, setPersonLogs] = useState<Record<string, Array<{ date: string; context: string }>>>({})
-
-  const handlePersonTap = async (personName: string) => {
-    if (expandedPerson === personName) {
-      setExpandedPerson(null)
-      return
-    }
-    setExpandedPerson(personName)
-    if (!personLogs[personName]) {
-      const supabase = createBrowserClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-      )
-      const { data: { user } } = await supabase.auth.getUser()
-      if (user) {
-        const { data } = await supabase.from('contact_log')
-          .select('date, context')
-          .eq('user_id', user.id)
-          .eq('person_name', personName)
-          .order('date', { ascending: false })
-        
-        if (data) {
-          setPersonLogs(prev => ({ ...prev, [personName]: data }))
-        }
-      }
-    }
-  }
+  const [selectedPerson, setSelectedPerson] = useState<Person | null>(null)
 
   useEffect(() => {
     const load = async () => {
@@ -136,7 +119,7 @@ export default function AboutPage() {
       ] = await Promise.all([
         supabase.from('core_profiles').select('*').eq('user_id', user.id).single(),
         supabase.from('life_areas').select('name, category').eq('user_id', user.id).eq('is_active', true),
-        supabase.from('people').select('name, relationship_type, pending_action').eq('user_id', user.id).eq('is_active', true),
+        supabase.from('people').select('id, name, relationship_type, pending_action, contact_frequency, last_contact_date').eq('user_id', user.id).eq('is_active', true),
         supabase.from('working_memory').select('active_habits').eq('user_id', user.id).single(),
         supabase.from('users').select('plan, streak_count, people_limit, habit_limit').eq('id', user.id).single(),
       ])
@@ -251,11 +234,11 @@ export default function AboutPage() {
           ) : (
             data?.people.map((p, i) => {
               const isEven = p.name.charCodeAt(0) % 2 === 0
-              const isExpanded = expandedPerson === p.name
-              const logs = personLogs[p.name]
               return (
                 <motion.div key={i} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.14 + i * 0.06 }} 
-                  onClick={() => handlePersonTap(p.name)}
+                  onClick={() => {
+                    setSelectedPerson(p)
+                  }}
                   style={{
                   display: 'flex', flexDirection: 'column', padding: '9px 0', cursor: 'pointer',
                   borderBottom: i < (data?.people.length ?? 0) - 1 ? '1px solid var(--st-l)' : 'none',
@@ -275,36 +258,6 @@ export default function AboutPage() {
                       <p style={{ fontSize: 11, color: 'var(--st)', margin: 0 }}>{p.pending_action ?? p.relationship_type ?? ''}</p>
                     </div>
                   </div>
-
-                  <AnimatePresence>
-                    {isExpanded && (
-                      <motion.div
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: 'auto', opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        style={{ overflow: 'hidden', paddingLeft: 46 }}
-                      >
-                        <div style={{ padding: '12px 0 4px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-                          {!logs ? (
-                            <div style={{ fontSize: 11, color: 'var(--mid)' }}>Loading history...</div>
-                          ) : logs.length === 0 ? (
-                            <div style={{ fontSize: 11, color: 'var(--mid)' }}>No contact history logged yet.</div>
-                          ) : (
-                            logs.map((L, j) => (
-                              <div key={j}>
-                                <div style={{ fontSize: 9, fontFamily: 'DM Mono, monospace', color: 'var(--st)', marginBottom: 2 }}>
-                                  {new Date(L.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                                </div>
-                                <div style={{ fontSize: 12, color: 'var(--ch)', lineHeight: 1.4 }}>
-                                  {L.context}
-                                </div>
-                              </div>
-                            ))
-                          )}
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
                 </motion.div>
               )
             })
@@ -386,7 +339,61 @@ export default function AboutPage() {
         <p style={{ fontSize: 11, color: 'var(--st)', textAlign: 'center', lineHeight: 1.7 }}>
           If anything here is wrong,<br />just tell me in chat and I&apos;ll update it.
         </p>
+
+        {process.env.NODE_ENV === 'development' && (
+          <motion.button
+            whileTap={{ scale: 0.96 }}
+            onClick={async () => {
+              const res = await fetch('/api/cron/weekly-summary', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'Authorization': `Bearer ${process.env.NEXT_PUBLIC_CRON_DEV_SECRET ?? 'dev'}`,
+                },
+              })
+              const data = await res.json()
+              alert(`Summary ran: ${data.processed} users processed`)
+            }}
+            style={{
+              marginTop: 20,
+              padding: '8px 16px',
+              background: 'var(--bd)',
+              border: '1px solid var(--bd2)',
+              borderRadius: 10,
+              fontSize: 10,
+              color: 'var(--st)',
+              cursor: 'pointer',
+              fontFamily: 'DM Mono, monospace',
+              letterSpacing: '1px',
+              width: '100%'
+            }}
+          >
+            DEV: RUN WEEKLY SUMMARY
+          </motion.button>
+        )}
       </motion.div>
+
+      {selectedPerson && (
+        <PersonDetail
+          open={!!selectedPerson}
+          onClose={() => {
+            setSelectedPerson(null)
+          }}
+          personId={selectedPerson.id}
+          name={selectedPerson.name}
+          relationship={selectedPerson.relationship_type ?? 'contact'}
+          pending_action={selectedPerson.pending_action ?? null}
+          contact_frequency={selectedPerson.contact_frequency ?? 'weekly'}
+          days_since={
+            selectedPerson.last_contact_date
+              ? Math.floor(
+                  (Date.now() - new Date(selectedPerson.last_contact_date).getTime()) /
+                  (1000 * 60 * 60 * 24)
+                )
+              : 999
+          }
+        />
+      )}
     </div>
   )
 }

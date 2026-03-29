@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { motion } from 'framer-motion'
+import { haptic } from '@/lib/haptics'
 
 interface SingleChoiceProps {
   title?: string
@@ -19,6 +20,7 @@ export function SingleChoice({
   const [picked, setPicked] = useState<string | null>(null)
 
   const choose = (opt: string) => {
+    haptic('light')
     setPicked(opt)
     // brief visual confirmation then close
     setTimeout(() => onSelect(opt), 420)

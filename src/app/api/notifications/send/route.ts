@@ -3,9 +3,9 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 // web-push would be imported here once installed
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
+const getSupabaseClient = () => createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co',
+  process.env.SUPABASE_SERVICE_ROLE_KEY || 'placeholder'
 )
 
 /**
@@ -14,6 +14,7 @@ const supabase = createClient(
  * Body: { userId, title, body, url? }
  */
 export async function POST(req: Request) {
+  const supabase = getSupabaseClient()
   try {
     const { userId, title, body: notifBody } = await req.json()
 
