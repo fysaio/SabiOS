@@ -1,5 +1,12 @@
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export async function searchEpisodicMemory(_userId: string, _query: string) {
-  // Uses pgvector for cosine similarity
-  return []
+import { searchMemory } from './embeddings'
+
+/**
+ * Search episodic memory using vector similarity.
+ */
+export async function searchEpisodicMemory(
+  userId: string,
+  query: string,
+  limit: number = 5
+) {
+  return searchMemory(userId, query, limit)
 }
