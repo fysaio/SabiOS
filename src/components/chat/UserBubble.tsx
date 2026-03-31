@@ -1,7 +1,6 @@
 'use client'
 import { memo } from 'react'
 import { motion } from 'framer-motion'
-import { memo } from 'react'
 
 export const UserBubble = memo(function UserBubble({ text, delay = 0 }: { text: string; delay?: number }) {
   return (
