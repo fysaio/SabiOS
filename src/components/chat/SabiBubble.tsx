@@ -1,4 +1,5 @@
 'use client'
+import { memo } from 'react'
 import { motion } from 'framer-motion'
 
 interface SabiBubbleProps {
@@ -7,7 +8,7 @@ interface SabiBubbleProps {
   isStreaming?: boolean
 }
 
-export function SabiBubble({ text, delay = 0, isStreaming = false }: SabiBubbleProps) {
+export const SabiBubble = memo(function SabiBubble({ text, delay = 0, isStreaming = false }: SabiBubbleProps) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 10, scale: 0.97 }}
@@ -72,4 +73,4 @@ export function SabiBubble({ text, delay = 0, isStreaming = false }: SabiBubbleP
       </div>
     </motion.div>
   )
-}
+})
