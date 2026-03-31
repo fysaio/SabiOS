@@ -1,10 +1,8 @@
 'use client'
+import { memo } from 'react'
 import { motion } from 'framer-motion'
 import { memo } from 'react'
 
-// SabiSpeed optimization:
-// UserBubble re-renders on every message append because parent messages array changes.
-// Wrapping in React.memo prevents re-rendering old messages where props haven't changed.
 export const UserBubble = memo(function UserBubble({ text, delay = 0 }: { text: string; delay?: number }) {
   return (
     <motion.div
