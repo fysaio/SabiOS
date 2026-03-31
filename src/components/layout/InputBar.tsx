@@ -73,6 +73,7 @@ export function InputBar({
           transition={{ type: 'spring', stiffness: 400, damping: 20 }}
           onClick={send}
           disabled={!hasText || disabled}
+          aria-label="Send message"
           style={{
             width: 44,
             height: 44,
