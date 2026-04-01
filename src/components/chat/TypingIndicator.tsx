@@ -9,7 +9,10 @@ export function TypingIndicator() {
       exit={{ opacity: 0, y: -4, scale: 0.96 }}
       transition={{ type: 'spring', stiffness: 320, damping: 26 }}
       style={{ maxWidth: '88%', alignSelf: 'flex-start' }}
+      role="status"
+      aria-live="polite"
     >
+      <span style={{ position: 'absolute', width: 1, height: 1, margin: -1, padding: 0, overflow: 'hidden', clip: 'rect(0, 0, 0, 0)', whiteSpace: 'nowrap', border: 0 }}>SabiOS is typing...</span>
       <p style={{
         fontFamily: 'DM Mono, monospace',
         fontSize: 9, fontWeight: 500,
