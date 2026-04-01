@@ -7,10 +7,10 @@ import { COMPONENT_SYSTEM_PROMPT } from '@/lib/prompts/component'
 
 export async function POST(req: Request) {
   try {
-    const { messages, sabiResponse } = await req.json()
+    const { messages, message, sabiResponse } = await req.json()
 
     // Grab the last user message
-    const lastUserMessage = messages[messages.length - 1]?.content || ''
+    const lastUserMessage = message || (messages && messages.length > 0 ? messages[messages.length - 1]?.content : '') || ''
     
     // Combine context
     const textContext = `USER MESSAGE: ${lastUserMessage}\nSABI RESPONSE: ${sabiResponse || ''}`

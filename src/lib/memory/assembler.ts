@@ -41,10 +41,28 @@ export interface MemoryPackage {
   }>
 }
 
+const packageCache = new Map<string, { timestamp: number; promise: Promise<MemoryPackage> }>()
+
 export async function buildMemoryPackage(
   userId: string,
   currentMessage: string = ''
 ): Promise<MemoryPackage> {
+  const cacheKey = `${userId}:${currentMessage}`
+  const cached = packageCache.get(cacheKey)
+  if (cached && Date.now() - cached.timestamp < 10000) {
+    // Return a clone to avoid unintended mutation by consumers
+    return cached.promise.then(data => JSON.parse(JSON.stringify(data)))
+  }
+
+  // Clear stale entries to avoid unbounded growth
+  packageCache.forEach((value, key) => {
+    if (Date.now() - value.timestamp >= 10000) {
+      packageCache.delete(key)
+    }
+  })
+
+  const promise = (async () => {
+
   const cookieStore = cookies()
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -100,7 +118,8 @@ export async function buildMemoryPackage(
       .eq('user_id', userId)
       .gte('last_contact_date',
         new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0])
-      .order('last_contact_date', { ascending: false }),
+      .order('last_contact_date', { ascending: false })
+      .limit(10),
   ])
 
   // LAYER 3 — Vector similarity. Relevant to THIS message only.
@@ -164,7 +183,7 @@ export async function buildMemoryPackage(
     }
   }).sort((a, b) => b.days_since - a.days_since)
 
-  return {
+  const result = {
     user: {
       name: profile?.preferred_name ?? 'there',
       summary: profile?.onboarding_summary ?? '',
@@ -196,4 +215,10 @@ export async function buildMemoryPackage(
     retrieved: retrievedMemories,
     people_snapshot: peopleSnapshot,
   }
+
+  return result
+  })()
+
+  packageCache.set(cacheKey, { timestamp: Date.now(), promise })
+  return promise.then(data => JSON.parse(JSON.stringify(data)))
 }
