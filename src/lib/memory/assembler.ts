@@ -59,6 +59,49 @@ export async function buildMemoryPackage(
     }
   )
 
+  // Short-circuit for brand new users — check profile existence first
+  // with a single lightweight query before firing all parallel fetches.
+  // Saves 4 parallel Supabase calls and prevents empty-context AI responses
+  // on Critical Path 1 for users in their first session.
+  const { data: profileCheck } = await supabase
+    .from('core_profiles')
+    .select('user_id')          // minimal select — just confirm existence
+    .eq('user_id', userId)
+    .maybeSingle()              // maybeSingle does not throw on no row
+
+  if (!profileCheck) {
+    // Return a typed empty package immediately.
+    // The conversation prompt handles null summary gracefully
+    // and will ask the onboarding opening question instead.
+    return {
+      user: {
+        name: '',
+        summary: '',
+        timezone: 'Africa/Lagos',
+        morning_style: '',
+        energy_pattern: '',
+        primary_goal: '',
+        primary_pain: '',
+      },
+      today: {
+        priorities: [],
+        followups: [],
+        habits: [],
+        calendar: [],
+        emotional_baseline: 'neutral',
+        mode: 'onboarding',
+      },
+      recent: {
+        yesterday_summary: '',
+        completed_this_week: [],
+        people_contacted: [],
+        carried_items: [],
+      },
+      retrieved: [],
+      people_snapshot: [],
+    }
+  }
+
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
 
   // LAYER 1 — Always fetch. Small. Essential.
