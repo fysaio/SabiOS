@@ -61,17 +61,47 @@ export async function buildMemoryPackage(
 
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
 
+  // Short-circuit for brand new users to avoid unnecessary parallel queries
+  const { data: profile } = await supabase.from('core_profiles').select(
+    'preferred_name, onboarding_summary, morning_style, energy_pattern, primary_goal, primary_pain_point'
+  ).eq('user_id', userId).maybeSingle()
+
+  if (!profile) {
+    return {
+      user: {
+        name: 'there',
+        summary: '',
+        timezone: 'Africa/Lagos',
+        morning_style: '',
+        energy_pattern: '',
+        primary_goal: '',
+        primary_pain: ''
+      },
+      today: {
+        priorities: [],
+        followups: [],
+        habits: [],
+        calendar: [],
+        emotional_baseline: 'neutral',
+        mode: 'onboarding'
+      },
+      recent: {
+        yesterday_summary: '',
+        completed_this_week: [],
+        people_contacted: [],
+        carried_items: []
+      },
+      retrieved: [],
+      people_snapshot: []
+    }
+  }
+
   // LAYER 1 — Always fetch. Small. Essential.
   const [
-    { data: profile },
     { data: wm },
     { data: people },
     { data: userData },
   ] = await Promise.all([
-    supabase.from('core_profiles').select(
-      'preferred_name, onboarding_summary, morning_style, energy_pattern, primary_goal, primary_pain_point'
-    ).eq('user_id', userId).single(),
-
     supabase.from('working_memory').select(
       'open_tasks, open_followups, active_habits, emotional_baseline, yesterday_summary, carried_items'
     ).eq('user_id', userId).single(),
