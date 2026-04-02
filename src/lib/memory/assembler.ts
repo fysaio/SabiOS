@@ -62,19 +62,51 @@ export async function buildMemoryPackage(
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
 
   // LAYER 1 — Always fetch. Small. Essential.
+
+  // ⚡ Sabi-Speed Optimization: Short-circuit for brand new users
+  // Avoids running the remaining parallel queries and extraction calls when no core_profile exists
+  const { data: profile } = await supabase.from('core_profiles').select(
+    'preferred_name, onboarding_summary, morning_style, energy_pattern, primary_goal, primary_pain_point'
+  ).eq('user_id', userId).maybeSingle()
+
+  if (!profile) {
+    return {
+      user: {
+        name: 'there',
+        summary: '',
+        timezone: 'Africa/Lagos',
+        morning_style: '',
+        energy_pattern: '',
+        primary_goal: '',
+        primary_pain: '',
+      },
+      today: {
+        priorities: [],
+        followups: [],
+        habits: [],
+        calendar: [],
+        emotional_baseline: 'neutral',
+        mode: 'onboarding',
+      },
+      recent: {
+        yesterday_summary: '',
+        completed_this_week: [],
+        people_contacted: [],
+        carried_items: [],
+      },
+      retrieved: [],
+      people_snapshot: [],
+    }
+  }
+
   const [
-    { data: profile },
     { data: wm },
     { data: people },
     { data: userData },
   ] = await Promise.all([
-    supabase.from('core_profiles').select(
-      'preferred_name, onboarding_summary, morning_style, energy_pattern, primary_goal, primary_pain_point'
-    ).eq('user_id', userId).single(),
-
     supabase.from('working_memory').select(
       'open_tasks, open_followups, active_habits, emotional_baseline, yesterday_summary, carried_items'
-    ).eq('user_id', userId).single(),
+    ).eq('user_id', userId).maybeSingle(),
 
     supabase.from('people').select(
       'name, relationship_type, last_contact_date, pending_action, contact_frequency'
@@ -82,7 +114,7 @@ export async function buildMemoryPackage(
 
     supabase.from('users').select(
       'timezone, current_mode'
-    ).eq('id', userId).single(),
+    ).eq('id', userId).maybeSingle(),
   ])
 
   // LAYER 2 — Recent context. Last 7 days.
@@ -100,7 +132,8 @@ export async function buildMemoryPackage(
       .eq('user_id', userId)
       .gte('last_contact_date',
         new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0])
-      .order('last_contact_date', { ascending: false }),
+      .order('last_contact_date', { ascending: false })
+      .limit(10), // ⚡ Sabi-Speed Optimization: Add LIMIT guard
   ])
 
   // LAYER 3 — Vector similarity. Relevant to THIS message only.
