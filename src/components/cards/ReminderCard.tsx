@@ -122,17 +122,18 @@ export function ReminderCard({
           >
             Set reminder
           </motion.button>
-          <button
+          <motion.button
+            whileTap={{ scale: 0.96 }}
             onClick={onDismiss}
             style={{
               fontSize: 12, color: 'var(--st)',
               background: 'none', border: 'none',
               cursor: 'pointer', fontFamily: 'Outfit, sans-serif',
-              padding: '8px',
+              padding: '12px 14px',
             }}
           >
             Not now
-          </button>
+          </motion.button>
         </div>
       )}
     </motion.div>
