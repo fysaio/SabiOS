@@ -9,8 +9,11 @@ export function TypingIndicator() {
       exit={{ opacity: 0, y: -4, scale: 0.96 }}
       transition={{ type: 'spring', stiffness: 320, damping: 26 }}
       style={{ maxWidth: '88%', alignSelf: 'flex-start' }}
+      role="status"
+      aria-live="polite"
+      aria-label="SabiOS is typing"
     >
-      <p style={{
+      <p aria-hidden="true" style={{
         fontFamily: 'DM Mono, monospace',
         fontSize: 9, fontWeight: 500,
         color: 'var(--tc)', letterSpacing: '1.5px',
@@ -18,7 +21,7 @@ export function TypingIndicator() {
       }}>
         SabiOS
       </p>
-      <div style={{
+      <div aria-hidden="true" style={{
         background: 'var(--sf)',
         border: '1px solid var(--bd)',
         borderRadius: '4px 20px 20px 20px',
