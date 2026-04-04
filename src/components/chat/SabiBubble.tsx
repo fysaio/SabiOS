@@ -42,7 +42,9 @@ function FormattedText({ text }: { text: string }) {
   )
 }
 
-export function SabiBubble({ text, delay = 0, isStreaming = false }: SabiBubbleProps) {
+const springTransition = { type: 'spring' as const, stiffness: 320, damping: 26 }
+
+export const SabiBubble = memo(function SabiBubble({ text, delay = 0, isStreaming = false }: SabiBubbleProps) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 10, scale: 0.97 }}

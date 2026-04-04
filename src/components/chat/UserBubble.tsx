@@ -2,6 +2,8 @@
 import { memo } from 'react'
 import { motion } from 'framer-motion'
 
+const springTransition = { type: 'spring' as const, stiffness: 320, damping: 26 }
+
 export const UserBubble = memo(function UserBubble({ text, delay = 0 }: { text: string; delay?: number }) {
   return (
     <motion.div
