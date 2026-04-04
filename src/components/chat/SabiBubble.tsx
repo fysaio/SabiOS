@@ -8,7 +8,41 @@ interface SabiBubbleProps {
   isStreaming?: boolean
 }
 
-export const SabiBubble = memo(function SabiBubble({ text, delay = 0, isStreaming = false }: SabiBubbleProps) {
+function FormattedText({ text }: { text: string }) {
+  if (!text) return null
+
+  // Split by bold **text** or [mention] (multiline bold supported)
+  const parts = text.split(/(\*\*[\s\S]*?\*\*|\[[^\]]+\])/g)
+
+  return (
+    <>
+      {parts.map((part, i) => {
+        if (part.startsWith('**') && part.endsWith('**')) {
+          const content = part.slice(2, -2)
+          return <strong key={i}><FormattedText text={content} /></strong>
+        }
+        if (part.startsWith('[') && part.endsWith(']')) {
+          const content = part.slice(1, -1)
+          return (
+            <em
+              key={i}
+              style={{
+                color: 'var(--tc)',
+                fontStyle: 'normal',
+                fontWeight: 600,
+              }}
+            >
+              <FormattedText text={content} />
+            </em>
+          )
+        }
+        return part
+      })}
+    </>
+  )
+}
+
+export function SabiBubble({ text, delay = 0, isStreaming = false }: SabiBubbleProps) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 10, scale: 0.97 }}
@@ -46,15 +80,9 @@ export const SabiBubble = memo(function SabiBubble({ text, delay = 0, isStreamin
             wordBreak: 'break-word',
             overflowWrap: 'anywhere',
           }}
-          dangerouslySetInnerHTML={{
-            __html: text
-              .replace(/\n/g, '<br/>')
-              /* bold **word** */
-              .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-              /* highlight [name] mentions */
-              .replace(/\[([^\]]+)\]/g, '<em style="color:var(--tc);font-style:normal;font-weight:600">$1</em>'),
-          }}
-        />
+        >
+          <FormattedText text={text} />
+        </p>
         {isStreaming && (
           <motion.span
             animate={{ opacity: [1, 0, 1] }}
