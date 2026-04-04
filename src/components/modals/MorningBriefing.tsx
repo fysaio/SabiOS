@@ -182,7 +182,7 @@ export function MorningBriefing({
                             key={i}
                             initial={{ opacity: 0, x: -10 }}
                             animate={{ opacity: 1, x: 0 }}
-                            transition={{ delay: i * 0.12 }}
+                            transition={{ delay: i * 0.05 }}
                             style={{
                               display: 'flex',
                               alignItems: 'center',
@@ -363,7 +363,7 @@ export function MorningBriefing({
                       {[25, 45, 60, 90].map(mins => (
                         <motion.button
                           key={mins}
-                          whileTap={{ scale: 0.96 }}
+                          whileTap={{ scale: 0.97 }}
                           onClick={() => startFocus(current.taskName ?? '', mins)}
                           style={{
                             padding: '18px 12px',

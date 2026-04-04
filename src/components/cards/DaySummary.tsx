@@ -65,7 +65,7 @@ export function DaySummary({
           key={i}
           initial={{ opacity: 0, x: -6 }}
           animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: delay + i * 0.07 }}
+          transition={{ delay: delay + i * 0.05 }}
           style={{
             display: 'flex', alignItems: 'flex-start',
             gap: 10, marginBottom: 9,

@@ -109,7 +109,7 @@ export function ReminderCard({
       ) : (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <motion.button
-            whileTap={{ scale: 0.95 }}
+            whileTap={{ scale: 0.97 }}
             onClick={handleConfirm}
             style={{
               display: 'inline-flex', alignItems: 'center',

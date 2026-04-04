@@ -62,7 +62,7 @@ export function FocusPrompt({
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <motion.button
-          whileTap={{ scale: 0.95 }}
+          whileTap={{ scale: 0.97 }}
           onClick={() => start(suggestedDuration)}
           style={{
             background: 'var(--tc)', color: 'white',
@@ -78,7 +78,7 @@ export function FocusPrompt({
 
         {alternativeDuration && (
           <motion.button
-            whileTap={{ scale: 0.95 }}
+            whileTap={{ scale: 0.97 }}
             onClick={() => start(alternativeDuration)}
             style={{
               background: 'var(--tc-l)',
