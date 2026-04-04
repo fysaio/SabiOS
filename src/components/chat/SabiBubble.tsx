@@ -47,7 +47,7 @@ export function SabiBubble({ text, delay = 0, isStreaming = false }: SabiBubbleP
     <motion.div
       initial={{ opacity: 0, y: 10, scale: 0.97 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ type: 'spring', stiffness: 320, damping: 26, delay }}
+      transition={{ ...springTransition, delay }}
       style={{ maxWidth: '88%', alignSelf: 'flex-start' }}
     >
       <p style={{
