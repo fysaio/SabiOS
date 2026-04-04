@@ -122,17 +122,36 @@ export async function buildMemoryPackage(
 
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
 
-  // Pre-fetch profile to short-circuit if brand new user
+  // Short-circuit for brand new users during onboarding
   const { data: profile } = await supabase.from('core_profiles').select(
     'preferred_name, onboarding_summary, morning_style, energy_pattern, primary_goal, primary_pain_point'
   ).eq('user_id', userId).maybeSingle()
 
   if (!profile) {
-    // Short-circuit for brand new users to skip unnecessary queries
     return {
-      user: { name: 'there', summary: '', timezone: 'Africa/Lagos', morning_style: '', energy_pattern: '', primary_goal: '', primary_pain: '' },
-      today: { priorities: [], followups: [], habits: [], calendar: [], emotional_baseline: 'neutral', mode: 'onboarding' },
-      recent: { yesterday_summary: '', completed_this_week: [], people_contacted: [], carried_items: [] },
+      user: {
+        name: 'there',
+        summary: '',
+        timezone: 'Africa/Lagos',
+        morning_style: '',
+        energy_pattern: '',
+        primary_goal: '',
+        primary_pain: '',
+      },
+      today: {
+        priorities: [],
+        followups: [],
+        habits: [],
+        calendar: [],
+        emotional_baseline: 'neutral',
+        mode: 'onboarding',
+      },
+      recent: {
+        yesterday_summary: '',
+        completed_this_week: [],
+        people_contacted: [],
+        carried_items: [],
+      },
       retrieved: [],
       people_snapshot: [],
     }
