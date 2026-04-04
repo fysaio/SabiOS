@@ -122,7 +122,7 @@ export async function buildMemoryPackage(
 
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
 
-  // Short-circuit for brand new users during onboarding
+  // Short-circuit for brand new users to avoid unnecessary parallel queries
   const { data: profile } = await supabase.from('core_profiles').select(
     'preferred_name, onboarding_summary, morning_style, energy_pattern, primary_goal, primary_pain_point'
   ).eq('user_id', userId).maybeSingle()
@@ -136,7 +136,7 @@ export async function buildMemoryPackage(
         morning_style: '',
         energy_pattern: '',
         primary_goal: '',
-        primary_pain: '',
+        primary_pain: ''
       },
       today: {
         priorities: [],
@@ -144,16 +144,16 @@ export async function buildMemoryPackage(
         habits: [],
         calendar: [],
         emotional_baseline: 'neutral',
-        mode: 'onboarding',
+        mode: 'onboarding'
       },
       recent: {
         yesterday_summary: '',
         completed_this_week: [],
         people_contacted: [],
-        carried_items: [],
+        carried_items: []
       },
       retrieved: [],
-      people_snapshot: [],
+      people_snapshot: []
     }
   }
 
