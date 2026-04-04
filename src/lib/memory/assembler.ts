@@ -61,7 +61,7 @@ export async function buildMemoryPackage(
 
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
 
-  // 1. Check core profile first to short-circuit for brand new users
+  // Fast path for brand new users
   const { data: profile } = await supabase.from('core_profiles').select(
     'preferred_name, onboarding_summary, morning_style, energy_pattern, primary_goal, primary_pain_point'
   ).eq('user_id', userId).maybeSingle()
@@ -96,7 +96,7 @@ export async function buildMemoryPackage(
     }
   }
 
-  // LAYER 1 & 2 — Fetch remaining essential and recent context in parallel
+  // LAYER 1 — Always fetch. Small. Essential.
   const [
     { data: wm },
     { data: people },
@@ -115,6 +115,7 @@ export async function buildMemoryPackage(
     supabase.from('users').select(
       'timezone, current_mode'
     ).eq('id', userId).maybeSingle(),
+  ])
 
     supabase.from('tasks').select('title, done_at')
       .eq('user_id', userId).eq('status', 'done')
