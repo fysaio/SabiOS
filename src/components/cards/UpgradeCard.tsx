@@ -110,18 +110,19 @@ export function UpgradeCard({
         See Pro plans →
       </motion.button>
 
-      <button
+      <motion.button
+        whileTap={{ scale: 0.96 }}
         onClick={dismiss}
         style={{
           width: '100%', textAlign: 'center',
           fontSize: 12, color: 'var(--st)',
           background: 'none', border: 'none',
           cursor: 'pointer', fontFamily: 'Outfit, sans-serif',
-          padding: '4px',
+          padding: '14px',
         }}
       >
         Not now
-      </button>
+      </motion.button>
     </motion.div>
   )
 }

@@ -75,16 +75,17 @@ export function FocusConfirm({ taskName, duration, context, onDismiss }: FocusCo
         Start focus →
       </motion.button>
 
-      <button
+      <motion.button
+        whileTap={{ scale: 0.96 }}
         onClick={onDismiss}
         style={{
           width: '100%', textAlign: 'center', fontSize: 13, color: 'var(--st)',
           background: 'none', border: 'none', cursor: 'pointer',
-          fontFamily: 'Outfit, sans-serif', padding: '6px',
+          fontFamily: 'Outfit, sans-serif', padding: '14px',
         }}
       >
         Not now
-      </button>
+      </motion.button>
     </div>
   )
 }
