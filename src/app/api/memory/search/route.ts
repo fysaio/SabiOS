@@ -2,7 +2,7 @@ export const dynamic = 'force-dynamic'
 import { NextResponse } from 'next/server'
 import { createClient } from '@/utils/supabase/server'
 import { cookies } from 'next/headers'
-import { searchMemory } from '@/lib/memory/embeddings'
+import { searchEpisodicMemory } from '@/lib/memory/search'
 
 export async function POST(req: Request) {
   try {
@@ -18,7 +18,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Query is required' }, { status: 400 })
     }
 
-    const results = await searchMemory(user.id, query, limit)
+    const results = await searchEpisodicMemory(user.id, query, limit)
 
     return NextResponse.json({ results })
   } catch (error: unknown) {
