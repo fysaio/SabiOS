@@ -48,7 +48,7 @@ export async function POST(req: Request) {
     const lastUserMessage = message || (messages && messages.length > 0 ? messages[messages.length - 1]?.content : '') || ''
     
     // Combine context
-    const textContext = `USER MESSAGE: ${userMessage || ''}\nSABI RESPONSE: ${sabiResponse || ''}`
+    const textContext = `USER MESSAGE: ${lastUserMessage}\nSABI RESPONSE: ${sabiResponse || ''}`
 
     const { object } = await generateObject({
       model: google('gemini-2.5-flash'),
@@ -86,17 +86,17 @@ export async function POST(req: Request) {
     // Force focus_block from keywords even if AI missed it
     const focusKeywords = ['timer', 'minutes', 'focus', 'lock in', 'block time', 'session']
     if (
-      focusKeywords.some(k => (userMessage || '').toLowerCase().includes(k)) &&
+      focusKeywords.some(k => (lastUserMessage).toLowerCase().includes(k)) &&
       !finalComponent?.render_component
     ) {
-      const durationMatch = (userMessage || '').match(/(\d+)\s*(?:minute|min|mins)/i)
+      const durationMatch = (lastUserMessage).match(/(\d+)\s*(?:minute|min|mins)/i)
       finalComponent = {
         render_component: true,
         component_type: 'focus_block',
         confidence_check_passed: true,
         reason: 'Focus keyword in user message',
         component_data: {
-          task_text: extractTaskFromMessage(userMessage || ''),
+          task_text: extractTaskFromMessage(lastUserMessage || ''),
           duration_minutes: durationMatch ? parseInt(durationMatch[1]) : null,
           title: 'Lock in',
           options: [],
