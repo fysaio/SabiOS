@@ -7,9 +7,9 @@ import { generateObject } from 'ai'
 import { getGeminiModel } from '@/lib/gemini/conversation'
 import { z } from 'zod'
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
+const getSupabaseClient = () => createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co',
+  process.env.SUPABASE_SERVICE_ROLE_KEY || 'placeholder'
 )
 
 /**
@@ -18,6 +18,7 @@ const supabase = createClient(
  * Called by the chat page on load to display a morning summary.
  */
 export async function GET(req: Request) {
+  const supabase = getSupabaseClient()
   try {
     // In cron context there's no auth header, so we accept a userId query param
     const url = new URL(req.url)

@@ -4,9 +4,8 @@ import { createClient } from '@/utils/supabase/client'
 import Image from 'next/image'
 
 export default function LoginPage() {
-  const supabase = createClient()
-
   const signIn = async () => {
+    const supabase = createClient()
     await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {

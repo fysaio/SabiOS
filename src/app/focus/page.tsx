@@ -7,6 +7,7 @@ import { RingTimer } from '@/components/focus/RingTimer'
 import { ModalSheet } from '@/components/modals/ModalSheet'
 import { SingleChoice } from '@/components/modals/SingleChoice'
 import { StreakDots } from '@/components/ui/StreakDots'
+import { haptic } from '@/lib/haptics'
 
 function FocusContent() {
   const router = useRouter()
@@ -36,6 +37,7 @@ function FocusContent() {
   }, [running, secs])
 
   const endSession = useCallback(async (natural = false) => {
+    haptic('medium')
     setRunning(false)
     const actualMins = Math.round((total - secs) / 60)
     try {

@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { motion } from 'framer-motion'
+import { haptic } from '@/lib/haptics'
 
 interface TaskCardProps {
   taskText: string
@@ -27,6 +28,7 @@ export function TaskCard({
   const u = URGENCY[urgency] || URGENCY['medium']
 
   const handleAdd = async () => {
+    haptic('success')
     setAdding(true)
     await fetch('/api/memory/update', {
       method: 'POST',
