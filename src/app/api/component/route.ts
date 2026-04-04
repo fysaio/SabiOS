@@ -42,8 +42,11 @@ const ComponentDecisionSchema = z.object({
 
 export async function POST(req: Request) {
   try {
-    const { message: userMessage, sabiResponse } = await req.json()
+    const { messages, message, sabiResponse } = await req.json()
 
+    // Grab the last user message
+    const lastUserMessage = message || (messages && messages.length > 0 ? messages[messages.length - 1]?.content : '') || ''
+    
     // Combine context
     const textContext = `USER MESSAGE: ${userMessage || ''}\nSABI RESPONSE: ${sabiResponse || ''}`
 
