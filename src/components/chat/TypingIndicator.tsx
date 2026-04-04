@@ -11,9 +11,9 @@ export function TypingIndicator() {
       style={{ maxWidth: '88%', alignSelf: 'flex-start' }}
       role="status"
       aria-live="polite"
-      aria-label="SabiOS is typing"
     >
-      <p aria-hidden="true" style={{
+      <span style={{ position: 'absolute', width: 1, height: 1, margin: -1, padding: 0, overflow: 'hidden', clip: 'rect(0, 0, 0, 0)', whiteSpace: 'nowrap', border: 0 }}>SabiOS is typing...</span>
+      <p style={{
         fontFamily: 'DM Mono, monospace',
         fontSize: 9, fontWeight: 500,
         color: 'var(--tc)', letterSpacing: '1.5px',
