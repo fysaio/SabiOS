@@ -53,6 +53,8 @@ export async function updateMemory(userId: string, extraction: ExtractionOutput,
   }
 
   // After processing all people_mentioned from extraction:
+  const contactLogInserts: Array<{ user_id: string; person_id: string; type: string; note: string | null }> = []
+
   for (const person of extraction.people_mentioned ?? []) {
     const p = person as { contacted?: boolean; contact_type?: string; name?: string; context?: string };
     if (p.contacted && p.contact_type && p.name) {
@@ -60,21 +62,27 @@ export async function updateMemory(userId: string, extraction: ExtractionOutput,
         .from('people').select('id')
         .eq('user_id', userId)
         .ilike('name', `%${p.name}%`)
-        .single()
+        .maybeSingle()
 
       if (pData) {
-        await supabase.from('contact_log').insert({
+        contactLogInserts.push({
           user_id: userId,
           person_id: pData.id,
           type: p.contact_type,
           note: p.context ?? null,
         })
-        await supabase.from('people').update({
-          last_contact_date: new Date().toISOString().split('T')[0],
-          pending_action: null,
-        }).eq('id', pData.id)
+        promises.push(
+          supabase.from('people').update({
+            last_contact_date: new Date().toISOString().split('T')[0],
+            pending_action: null,
+          }).eq('id', pData.id)
+        )
       }
     }
+  }
+
+  if (contactLogInserts.length > 0) {
+    promises.push(supabase.from('contact_log').insert(contactLogInserts))
   }
 
   // 2. Tasks Identified -> TASKS table
@@ -101,6 +109,8 @@ export async function updateMemory(userId: string, extraction: ExtractionOutput,
     { pattern: /(?:met|saw|spoke to|talked to)\s+([A-Z][a-z]+)/g,  type: 'met'     as const },
   ]
 
+  const patternContactLogInserts: Array<{ user_id: string; person_id: string; type: string; note: string | null }> = []
+
   for (const { pattern, type } of contactPatterns) {
     let match
     const msgCopy = userMessage // reset lastIndex each time
@@ -111,26 +121,28 @@ export async function updateMemory(userId: string, extraction: ExtractionOutput,
         .from('people').select('id')
         .eq('user_id', userId)
         .ilike('name', `%${personName}%`)
-        .single()
+        .maybeSingle()
 
       if (personMatch) {
-        await Promise.all([
-          // Update last contact date and clear pending action
+        promises.push(
           supabase.from('people').update({
             last_contact_date: new Date().toISOString().split('T')[0],
             pending_action: null,
-          }).eq('id', personMatch.id),
+          }).eq('id', personMatch.id)
+        )
 
-          // Insert into contact log
-          supabase.from('contact_log').insert({
-            user_id: userId,
-            person_id: personMatch.id,
-            type,
-            note: 'Logged from conversation',
-          }),
-        ])
+        patternContactLogInserts.push({
+          user_id: userId,
+          person_id: personMatch.id,
+          type,
+          note: 'Logged from conversation',
+        })
       }
     }
+  }
+
+  if (patternContactLogInserts.length > 0) {
+    promises.push(supabase.from('contact_log').insert(patternContactLogInserts))
   }
 
   // 3. Facts Learned -> EPISODIC_MEMORY table
