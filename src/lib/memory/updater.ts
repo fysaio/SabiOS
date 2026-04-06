@@ -52,6 +52,8 @@ export async function updateMemory(userId: string, extraction: ExtractionOutput,
     }
   }
 
+  const contactLogsToInsert: Array<{ user_id: string; person_id: string; type: string; note: string | null }> = []
+
   // After processing all people_mentioned from extraction:
   for (const person of extraction.people_mentioned ?? []) {
     const p = person as { contacted?: boolean; contact_type?: string; name?: string; context?: string };
@@ -63,16 +65,18 @@ export async function updateMemory(userId: string, extraction: ExtractionOutput,
         .single()
 
       if (pData) {
-        await supabase.from('contact_log').insert({
+        contactLogsToInsert.push({
           user_id: userId,
           person_id: pData.id,
           type: p.contact_type,
           note: p.context ?? null,
         })
-        await supabase.from('people').update({
-          last_contact_date: new Date().toISOString().split('T')[0],
-          pending_action: null,
-        }).eq('id', pData.id)
+        promises.push(
+          supabase.from('people').update({
+            last_contact_date: new Date().toISOString().split('T')[0],
+            pending_action: null,
+          }).eq('id', pData.id)
+        )
       }
     }
   }
@@ -114,23 +118,27 @@ export async function updateMemory(userId: string, extraction: ExtractionOutput,
         .single()
 
       if (personMatch) {
-        await Promise.all([
-          // Update last contact date and clear pending action
+        promises.push(
           supabase.from('people').update({
             last_contact_date: new Date().toISOString().split('T')[0],
             pending_action: null,
-          }).eq('id', personMatch.id),
-
-          // Insert into contact log
-          supabase.from('contact_log').insert({
-            user_id: userId,
-            person_id: personMatch.id,
-            type,
-            note: 'Logged from conversation',
-          }),
-        ])
+          }).eq('id', personMatch.id)
+        )
+        contactLogsToInsert.push({
+          user_id: userId,
+          person_id: personMatch.id,
+          type,
+          note: 'Logged from conversation',
+        })
       }
     }
+  }
+
+  // ⚡ Sabi-Speed Optimization: Batch contact log inserts.
+  // This reduces sequential database writes during the extraction pipeline (Critical Path 5)
+  // preventing performance bottlenecks by collecting payloads and running a single bulk insert.
+  if (contactLogsToInsert.length > 0) {
+    promises.push(supabase.from('contact_log').insert(contactLogsToInsert))
   }
 
   // 3. Facts Learned -> EPISODIC_MEMORY table
