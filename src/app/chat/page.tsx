@@ -406,9 +406,12 @@ function ChatContent() {
     const content = getMessageText(lastMsg).toLowerCase()
     if (content.includes('first?') || content.includes('next?')) return 'Which one first...'
     if (content.includes('when?') || content.includes('what time')) return 'What time...'
+    if (content.includes('how are you') || content.includes('how was')) return 'I am doing...'
+    if (content.includes('ready')) return 'I am ready...'
+    if (content.includes('morning') || content.includes('evening') || content.includes('afternoon')) return 'Good ' + (content.includes('morning') ? 'morning' : content.includes('evening') ? 'evening' : 'afternoon') + '...'
     if (content.includes('talk to me') || content.includes('how did')) return 'Just talk...'
     if (content.includes('what are we starting')) return 'What are we starting with...'
-    if (content.endsWith('?')) return 'Yes / Not yet...'
+    if (content.endsWith('?')) return 'Type your reply...'
     return 'Say something...'
   }, [messages, status])
 
