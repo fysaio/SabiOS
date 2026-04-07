@@ -1,5 +1,6 @@
 'use client'
 import { motion, AnimatePresence } from 'framer-motion'
+import { useEffect, useRef } from 'react'
 
 interface ModalSheetProps {
   open: boolean
@@ -33,6 +34,25 @@ export function ModalSheet({
   children
 }: ModalSheetProps) {
   const b = BADGE[badgeVariant || 'single']
+  const sheetRef = useRef<HTMLDivElement>(null)
+  const previousFocusRef = useRef<HTMLElement | null>(null)
+
+  useEffect(() => {
+    if (open) {
+      previousFocusRef.current = document.activeElement as HTMLElement
+      // Small timeout ensures the element is mounted before focusing
+      setTimeout(() => {
+        if (sheetRef.current) {
+          sheetRef.current.focus()
+        }
+      }, 50)
+    } else {
+      if (previousFocusRef.current) {
+        previousFocusRef.current.focus()
+      }
+    }
+  }, [open])
+
   return (
     <AnimatePresence>
       {open && (
@@ -61,6 +81,12 @@ export function ModalSheet({
           {/* Sheet */}
           <motion.div
             key="modal-sheet"
+            ref={sheetRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={question ? 'modal-title' : undefined}
+            aria-describedby={subtitle ? 'modal-desc' : undefined}
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
@@ -69,6 +95,7 @@ export function ModalSheet({
               position: 'absolute',
               bottom: 0, left: 0, right: 0,
               background: 'var(--sf)',
+              outline: 'none', // Remove default focus outline when shifted programmatically
               borderRadius: '26px 26px 0 0',
               padding: '14px 20px 44px',
               boxShadow: '0 -6px 40px rgba(26,22,16,.14)',
@@ -112,7 +139,7 @@ export function ModalSheet({
             </div>
 
             {/* Question */}
-            <p style={{
+            <p id="modal-title" style={{
               fontSize: 18, fontWeight: 800,
               color: 'var(--ch)', marginBottom: subtitle ? 4 : 18,
               lineHeight: 1.3, letterSpacing: '-0.4px',
@@ -121,7 +148,7 @@ export function ModalSheet({
             </p>
 
             {subtitle && (
-              <p style={{ fontSize: 13, color: 'var(--mid)', marginBottom: 18 }}>
+              <p id="modal-desc" style={{ fontSize: 13, color: 'var(--mid)', marginBottom: 18 }}>
                 {subtitle}
               </p>
             )}
