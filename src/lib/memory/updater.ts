@@ -53,6 +53,7 @@ export async function updateMemory(userId: string, extraction: ExtractionOutput,
   }
 
   // After processing all people_mentioned from extraction:
+  const contactLogBatch1: Array<{ user_id: string; person_id: string; type: string; note: string | null }> = []
   for (const person of extraction.people_mentioned ?? []) {
     const p = person as { contacted?: boolean; contact_type?: string; name?: string; context?: string };
     if (p.contacted && p.contact_type && p.name) {
@@ -60,21 +61,26 @@ export async function updateMemory(userId: string, extraction: ExtractionOutput,
         .from('people').select('id')
         .eq('user_id', userId)
         .ilike('name', `%${p.name}%`)
-        .single()
+        .maybeSingle()
 
       if (pData) {
-        await supabase.from('contact_log').insert({
+        contactLogBatch1.push({
           user_id: userId,
           person_id: pData.id,
           type: p.contact_type,
           note: p.context ?? null,
         })
-        await supabase.from('people').update({
-          last_contact_date: new Date().toISOString().split('T')[0],
-          pending_action: null,
-        }).eq('id', pData.id)
+        promises.push(
+          supabase.from('people').update({
+            last_contact_date: new Date().toISOString().split('T')[0],
+            pending_action: null,
+          }).eq('id', pData.id)
+        )
       }
     }
+  }
+  if (contactLogBatch1.length > 0) {
+    promises.push(supabase.from('contact_log').insert(contactLogBatch1))
   }
 
   // 2. Tasks Identified -> TASKS table
@@ -101,6 +107,7 @@ export async function updateMemory(userId: string, extraction: ExtractionOutput,
     { pattern: /(?:met|saw|spoke to|talked to)\s+([A-Z][a-z]+)/g,  type: 'met'     as const },
   ]
 
+  const contactLogBatch2: Array<{ user_id: string; person_id: string; type: string; note: string }> = []
   for (const { pattern, type } of contactPatterns) {
     let match
     const msgCopy = userMessage // reset lastIndex each time
@@ -111,26 +118,27 @@ export async function updateMemory(userId: string, extraction: ExtractionOutput,
         .from('people').select('id')
         .eq('user_id', userId)
         .ilike('name', `%${personName}%`)
-        .single()
+        .maybeSingle()
 
       if (personMatch) {
-        await Promise.all([
-          // Update last contact date and clear pending action
+        promises.push(
           supabase.from('people').update({
             last_contact_date: new Date().toISOString().split('T')[0],
             pending_action: null,
-          }).eq('id', personMatch.id),
+          }).eq('id', personMatch.id)
+        )
 
-          // Insert into contact log
-          supabase.from('contact_log').insert({
-            user_id: userId,
-            person_id: personMatch.id,
-            type,
-            note: 'Logged from conversation',
-          }),
-        ])
+        contactLogBatch2.push({
+          user_id: userId,
+          person_id: personMatch.id,
+          type,
+          note: 'Logged from conversation',
+        })
       }
     }
+  }
+  if (contactLogBatch2.length > 0) {
+    promises.push(supabase.from('contact_log').insert(contactLogBatch2))
   }
 
   // 3. Facts Learned -> EPISODIC_MEMORY table
@@ -150,32 +158,33 @@ export async function updateMemory(userId: string, extraction: ExtractionOutput,
 
   // 4. Commitments -> TASKS table (as tasks with owner being the other person)
   if (extraction.commitments_made && extraction.commitments_made.length > 0) {
+    const commitmentsBatch: Array<{ user_id: string; task: string; urgency: string; owner: string; deadline: string | null; status: string }> = []
     for (const c of extraction.commitments_made) {
       if (c.confidence === 'low') continue
-      promises.push(
-        supabase.from('tasks').insert({
-          user_id: userId,
-          task: c.commitment,
-          urgency: 'medium',
-          owner: c.to_whom,
-          deadline: c.by_when_raw || null,
-          status: 'open'
-        })
-      )
+      commitmentsBatch.push({
+        user_id: userId,
+        task: c.commitment,
+        urgency: 'medium',
+        owner: c.to_whom,
+        deadline: c.by_when_raw || null,
+        status: 'open'
+      })
+    }
+    if (commitmentsBatch.length > 0) {
+      promises.push(supabase.from('tasks').insert(commitmentsBatch))
     }
   }
 
   // 5. Pending Facts -> PENDING_FACTS table
   if (extraction.pending_facts && extraction.pending_facts.length > 0) {
-    for (const pf of extraction.pending_facts) {
-      promises.push(
-        supabase.from('pending_facts').insert({
-          user_id: userId,
-          fact: pf.fact,
-          what_is_unclear: pf.what_is_unclear,
-          suggested_question: pf.suggested_question,
-        })
-      )
+    const pendingFactsBatch = extraction.pending_facts.map(pf => ({
+      user_id: userId,
+      fact: pf.fact,
+      what_is_unclear: pf.what_is_unclear,
+      suggested_question: pf.suggested_question,
+    }))
+    if (pendingFactsBatch.length > 0) {
+      promises.push(supabase.from('pending_facts').insert(pendingFactsBatch))
     }
   }
 
@@ -191,23 +200,33 @@ export async function updateMemory(userId: string, extraction: ExtractionOutput,
 
   // 7. Life Areas -> life_areas table
   if (extraction.life_areas_mentioned && extraction.life_areas_mentioned.length > 0) {
-    for (const area of extraction.life_areas_mentioned) {
-      const { data: existing } = await supabase
-        .from('life_areas')
-        .select('id')
-        .eq('user_id', userId)
-        .eq('name', area)
-        .maybeSingle()
+    const existingAreasResponses = await Promise.all(
+      extraction.life_areas_mentioned.map(area =>
+        supabase
+          .from('life_areas')
+          .select('id, name')
+          .eq('user_id', userId)
+          .eq('name', area)
+          .maybeSingle()
+      )
+    )
 
-      if (!existing) {
-        promises.push(
-          supabase.from('life_areas').insert({
-            user_id: userId,
-            name: area,
-            category: 'auto-detected'
-          })
-        )
-      }
+    const existingNames = new Set(
+      existingAreasResponses
+        .map(r => r.data?.name)
+        .filter(Boolean)
+    )
+
+    const newAreasBatch = extraction.life_areas_mentioned
+      .filter(area => !existingNames.has(area))
+      .map(area => ({
+        user_id: userId,
+        name: area,
+        category: 'auto-detected'
+      }))
+
+    if (newAreasBatch.length > 0) {
+      promises.push(supabase.from('life_areas').insert(newAreasBatch))
     }
   }
 
