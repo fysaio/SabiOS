@@ -56,24 +56,28 @@ export async function updateMemory(userId: string, extraction: ExtractionOutput,
   for (const person of extraction.people_mentioned ?? []) {
     const p = person as { contacted?: boolean; contact_type?: string; name?: string; context?: string };
     if (p.contacted && p.contact_type && p.name) {
-      const { data: pData } = await supabase
-        .from('people').select('id')
-        .eq('user_id', userId)
-        .ilike('name', `%${p.name}%`)
-        .single()
+      promises.push((async () => {
+        const { data: pData } = await supabase
+          .from('people').select('id')
+          .eq('user_id', userId)
+          .ilike('name', `%${p.name}%`)
+          .maybeSingle()
 
-      if (pData) {
-        await supabase.from('contact_log').insert({
-          user_id: userId,
-          person_id: pData.id,
-          type: p.contact_type,
-          note: p.context ?? null,
-        })
-        await supabase.from('people').update({
-          last_contact_date: new Date().toISOString().split('T')[0],
-          pending_action: null,
-        }).eq('id', pData.id)
-      }
+        if (pData) {
+          await Promise.all([
+            supabase.from('contact_log').insert({
+              user_id: userId,
+              person_id: pData.id,
+              type: p.contact_type,
+              note: p.context ?? null,
+            }),
+            supabase.from('people').update({
+              last_contact_date: new Date().toISOString().split('T')[0],
+              pending_action: null,
+            }).eq('id', pData.id)
+          ])
+        }
+      })())
     }
   }
 
@@ -107,29 +111,31 @@ export async function updateMemory(userId: string, extraction: ExtractionOutput,
     while ((match = pattern.exec(msgCopy)) !== null) {
       const personName = match[1]
 
-      const { data: personMatch } = await supabase
-        .from('people').select('id')
-        .eq('user_id', userId)
-        .ilike('name', `%${personName}%`)
-        .single()
+      promises.push((async () => {
+        const { data: personMatch } = await supabase
+          .from('people').select('id')
+          .eq('user_id', userId)
+          .ilike('name', `%${personName}%`)
+          .maybeSingle()
 
-      if (personMatch) {
-        await Promise.all([
-          // Update last contact date and clear pending action
-          supabase.from('people').update({
-            last_contact_date: new Date().toISOString().split('T')[0],
-            pending_action: null,
-          }).eq('id', personMatch.id),
+        if (personMatch) {
+          await Promise.all([
+            // Update last contact date and clear pending action
+            supabase.from('people').update({
+              last_contact_date: new Date().toISOString().split('T')[0],
+              pending_action: null,
+            }).eq('id', personMatch.id),
 
-          // Insert into contact log
-          supabase.from('contact_log').insert({
-            user_id: userId,
-            person_id: personMatch.id,
-            type,
-            note: 'Logged from conversation',
-          }),
-        ])
-      }
+            // Insert into contact log
+            supabase.from('contact_log').insert({
+              user_id: userId,
+              person_id: personMatch.id,
+              type,
+              note: 'Logged from conversation',
+            }),
+          ])
+        }
+      })())
     }
   }
 
