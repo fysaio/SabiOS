@@ -1,5 +1,6 @@
 'use client'
 import { motion, AnimatePresence } from 'framer-motion'
+import { useEffect, useRef } from 'react'
 
 interface ModalSheetProps {
   open: boolean
@@ -33,6 +34,22 @@ export function ModalSheet({
   children
 }: ModalSheetProps) {
   const b = BADGE[badgeVariant || 'single']
+  const sheetRef = useRef<HTMLDivElement>(null)
+  const previousFocusRef = useRef<HTMLElement | null>(null)
+
+  useEffect(() => {
+    if (open) {
+      previousFocusRef.current = document.activeElement as HTMLElement
+      const timeoutId = setTimeout(() => {
+        sheetRef.current?.focus()
+      }, 50)
+      return () => clearTimeout(timeoutId)
+    } else if (previousFocusRef.current) {
+      previousFocusRef.current.focus()
+      previousFocusRef.current = null
+    }
+  }, [open])
+
   return (
     <AnimatePresence>
       {open && (
@@ -60,6 +77,8 @@ export function ModalSheet({
 
           {/* Sheet */}
           <motion.div
+            ref={sheetRef}
+            tabIndex={-1}
             key="modal-sheet"
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
