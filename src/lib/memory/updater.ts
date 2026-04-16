@@ -16,6 +16,8 @@ export async function updateMemory(userId: string, extraction: ExtractionOutput,
   const supabase = getServiceClient()
   const promises = []
 
+  const contactLogInserts: Array<{ user_id: string; person_id: string; type: string; note: string | null }> = []
+
   // 1. People Mentions -> PEOPLE table (upsert by name to avoid duplicates)
   if (extraction.people_mentioned && extraction.people_mentioned.length > 0) {
     for (const p of extraction.people_mentioned) {
@@ -63,16 +65,18 @@ export async function updateMemory(userId: string, extraction: ExtractionOutput,
         .single()
 
       if (pData) {
-        await supabase.from('contact_log').insert({
+        contactLogInserts.push({
           user_id: userId,
           person_id: pData.id,
           type: p.contact_type,
           note: p.context ?? null,
         })
-        await supabase.from('people').update({
-          last_contact_date: new Date().toISOString().split('T')[0],
-          pending_action: null,
-        }).eq('id', pData.id)
+        promises.push(
+          supabase.from('people').update({
+            last_contact_date: new Date().toISOString().split('T')[0],
+            pending_action: null,
+          }).eq('id', pData.id)
+        )
       }
     }
   }
@@ -114,21 +118,20 @@ export async function updateMemory(userId: string, extraction: ExtractionOutput,
         .single()
 
       if (personMatch) {
-        await Promise.all([
+        promises.push(
           // Update last contact date and clear pending action
           supabase.from('people').update({
             last_contact_date: new Date().toISOString().split('T')[0],
             pending_action: null,
-          }).eq('id', personMatch.id),
-
-          // Insert into contact log
-          supabase.from('contact_log').insert({
-            user_id: userId,
-            person_id: personMatch.id,
-            type,
-            note: 'Logged from conversation',
-          }),
-        ])
+          }).eq('id', personMatch.id)
+        )
+        // Insert into contact log
+        contactLogInserts.push({
+          user_id: userId,
+          person_id: personMatch.id,
+          type,
+          note: 'Logged from conversation',
+        })
       }
     }
   }
@@ -209,6 +212,10 @@ export async function updateMemory(userId: string, extraction: ExtractionOutput,
         )
       }
     }
+  }
+
+  if (contactLogInserts.length > 0) {
+    promises.push(supabase.from('contact_log').insert(contactLogInserts))
   }
 
   const results = await Promise.allSettled(promises)
