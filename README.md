@@ -8,6 +8,7 @@
   <strong>Your personal chief of staff — built for Africans who move fast and think deeply.</strong>
 </p>
 
+
 <p align="center">
   <img src="https://img.shields.io/badge/Next.js-15-black?style=flat-square&logo=next.js" />
   <img src="https://img.shields.io/badge/Gemini_2.5-Flash-4285F4?style=flat-square&logo=google" />
