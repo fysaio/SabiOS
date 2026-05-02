@@ -16,7 +16,6 @@ import { TypingIndicator } from '@/components/chat/TypingIndicator'
 import { useChatStore } from '@/stores/chatStore'
 import { Suspense } from 'react'
 
-// UI Modals / Cards
 import { TaskCard } from '@/components/cards/TaskCard'
 import { PeoplePing } from '@/components/cards/PeoplePing'
 import { BrainDump } from '@/components/cards/BrainDump'
@@ -27,12 +26,8 @@ import { ModalSheet } from '@/components/modals/ModalSheet'
 import { MorningBriefing, type BriefingStep } from '@/components/modals/MorningBriefing'
 import { ErrorState } from '@/components/chat/ErrorState'
 
-// Types for Supabase responses
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type WorkingMemory = any
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Task = any
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Person = any
 
 function buildBriefingSteps(
@@ -43,7 +38,6 @@ function buildBriefingSteps(
 ): BriefingStep[] {
   const steps: BriefingStep[] = []
 
-  // Step 1 — Yesterday
   const completedYesterday = ((wm?.open_tasks as Array<{
     task: string; status?: string
   }>) ?? [])
@@ -57,7 +51,6 @@ function buildBriefingSteps(
     items: completedYesterday.length > 0 ? completedYesterday : undefined,
   })
 
-  // Steps 2+ — One priority + one schedule per high-urgency task (max 2)
   for (const task of (openTasks ?? []).slice(0, 2)) {
     steps.push({
       type: 'priority',
@@ -70,7 +63,6 @@ function buildBriefingSteps(
     })
   }
 
-  // Person step — first overdue contact (max 1)
   for (const person of (overduePeople ?? []).slice(0, 1)) {
     steps.push({
       type: 'person',
@@ -79,7 +71,6 @@ function buildBriefingSteps(
     })
   }
 
-  // Final — ready step
   const priorityCount = steps.filter(s => s.type === 'priority').length
   steps.push({
     type: 'ready',
@@ -90,10 +81,10 @@ function buildBriefingSteps(
 
   return steps
 }
+
 import { SingleChoice } from '@/components/modals/SingleChoice'
 import { FocusConfirm } from '@/components/modals/FocusConfirm'
 
-/** Extract plain text from a UIMessage */
 function getMessageText(m: UIMessage): string {
   if (m.parts && m.parts.length > 0) {
     return m.parts
@@ -108,25 +99,23 @@ function ChatContent() {
   const scrollRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
   const [user, setUser] = useState<{ id: string; email?: string } | null>(null)
-  
+
   type ComponentData = { title?: string; subtitle?: string; action_label?: string; options?: string[]; duration_minutes?: number; task_text?: string; task_urgency?: string; suggested_time?: string; person_name?: string; upgrade_feature?: string; current_usage?: string; [key: string]: unknown }
   const [activeComponent, setActiveComponent] = useState<{ component_type: string; component_data?: ComponentData } | null>(null)
   const [componentsHistory, setComponentsHistory] = useState<Record<string, { component_type: string; component_data?: ComponentData }>>({})
 
-  // Store the concurrent fetch promise during the stream
-  const pendingComponentPromise = useRef<Promise<{ 
-    component?: { 
-      render_component?: boolean; 
-      component_type?: string; 
+  const pendingComponentPromise = useRef<Promise<{
+    component?: {
+      render_component?: boolean;
+      component_type?: string;
       component_data?: { title?: string; subtitle?: string; action_label?: string; options?: string[]; duration_minutes?: number; task_text?: string; };
-    } 
+    }
   }> | null>(null)
 
   const { messages: storeMessages, setMessages: setStoreMessages } = useChatStore()
   const [isReady, setIsReady] = useState(false)
   const searchParams = useSearchParams()
 
-  // Briefing step counter
   const [briefingStep, setBriefingStep] = useState(0)
   const briefingTotal = 3
   const chatMode = storeMessages.length === 0 ? 'morning_briefing' : 'freeform'
@@ -142,18 +131,15 @@ function ChatContent() {
     supabase.auth.getUser().then(({ data }) => setUser(data?.user ? { id: data.user.id, email: data.user.email ?? undefined } : null))
   }, [])
 
-  // On mount — check if briefing should show
   useEffect(() => {
     const load = async () => {
-      // Already seen today? Skip.
       const seenDate = sessionStorage.getItem('briefing_seen_date')
       const todayDate = new Date().toISOString().split('T')[0]
       if (seenDate === todayDate) return
 
       const hour = new Date().getHours()
-      if (hour < 5 || hour >= 12) return // Only morning
+      if (hour < 5 || hour >= 12) return
 
-      // Build steps from real Supabase data
       const supabase = createClient()
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return
@@ -168,14 +154,11 @@ function ChatContent() {
             .not('pending_action', 'is', null).limit(1),
         ])
 
-      // Build the steps array and show the briefing
       const steps = buildBriefingSteps(wm, userData, openTasks, overduePeople)
-      if (steps.length > 0) {
-        setBriefingSteps(steps)
-        setBriefingUserName(userData?.name ?? '')
-        setBriefingStreak(userData?.streak_count ?? 0)
-        setShowBriefing(true)
-      }
+      setBriefingSteps(steps)
+      setBriefingUserName(userData?.name ?? '')
+      setBriefingStreak(userData?.streak_count ?? 0)
+      setShowBriefing(true)
     }
     load()
   }, [])
@@ -187,24 +170,22 @@ function ChatContent() {
   }
 
   const { messages, setMessages, sendMessage, status, error } = useChat({
-    transport: new TextStreamChatTransport({ 
-      api: '/api/chat', 
-      body: { 
-        mode: chatMode, 
-        conversationId: 'today-conversation' 
-      } 
+    transport: new TextStreamChatTransport({
+      api: '/api/chat',
+      body: {
+        mode: chatMode,
+        conversationId: 'today-conversation'
+      }
     }),
     onFinish: async ({ message, messages: allMessages }) => {
       const text = getMessageText(message)
-      console.log('1. [Stream Finished]:', text)
-      
+
       if (!user) return
 
       const lastUser = allMessages.filter((m: UIMessage) => m.role === 'user').pop()
       const lastUserText = lastUser ? getMessageText(lastUser) : ''
 
       try {
-        console.log('2. [Running Hallucination Check]...')
         const valRes = await fetch('/api/validate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -215,31 +196,23 @@ function ChatContent() {
         })
         const validation = await valRes.json()
         if (!validation.valid) {
-          console.warn('⚠️ [HALLUCINATION FLAGS]:', validation.flags)
-        } else {
-          console.log('2. [Validation Passed] ✓')
+          console.warn('Validation flags:', validation.flags)
         }
 
         let componentRendered = false
 
-        // Phase 1: Await the concurrent pre-fetch that fired on send
         if (pendingComponentPromise.current) {
-          console.log('3. [Awaiting Concurrent Component Engine]...')
           const data = await pendingComponentPromise.current
           pendingComponentPromise.current = null
-          console.log('4. [Component Engine Result]:', data)
 
           if (data?.component?.render_component && data.component.component_type) {
-            console.log(`5. [Rendering Widget]: ${data.component.component_type}`)
             const componentPayload = data.component as ComponentPayload
             handleComponentDecision(componentPayload, message.id)
             componentRendered = true
           }
         }
 
-        // Phase 2: Fallback — if no component rendered, re-evaluate with AI response included
         if (!componentRendered) {
-          console.log('5. [No Widget from pre-fetch — running fallback with AI response]...')
           try {
             const fallbackRes = await fetch('/api/component', {
               method: 'POST',
@@ -251,26 +224,21 @@ function ChatContent() {
               })
             })
             const fallbackData = await fallbackRes.json()
-            console.log('6. [Fallback Component Result]:', fallbackData)
 
             if (fallbackData?.component?.render_component && fallbackData.component.component_type) {
-              console.log(`7. [Rendering Fallback Widget]: ${fallbackData.component.component_type}`)
               const componentPayload = fallbackData.component as ComponentPayload
               handleComponentDecision(componentPayload, message.id)
-            } else {
-              console.log('7. [No Widget Required]')
             }
           } catch (fallbackErr) {
             console.error('Fallback Component Engine Failed:', fallbackErr)
           }
         }
       } catch (err) {
-        console.error("Component or Validation Error:", err)
+        console.error('Component or Validation Error:', err)
       }
     }
   })
 
-  // Handle return from focus session
   const sessionHandled = useRef(false)
   useEffect(() => {
     if (sessionHandled.current) return
@@ -291,14 +259,7 @@ function ChatContent() {
 
   const isStreaming = status === 'streaming' || status === 'submitted'
 
-  // Load from store or DB on mount
   useEffect(() => {
-    if (storeMessages.length > 0) {
-      setMessages(storeMessages)
-      setIsReady(true)
-      return
-    }
-    
     const supabase = createClient()
     supabase.auth.getUser().then(async ({ data }) => {
       if (data?.user) {
@@ -317,8 +278,7 @@ function ChatContent() {
               setStoreMessages(history)
             }
           }
-          
-          // Check evening wrap status
+
           const hour = new Date().getHours()
           if (hour >= 20 && !sessionStorage.getItem('wrap_banner_dismissed')) {
             const { data: conv } = await supabase.from('conversations').select('wrap_completed').eq('user_id', data.user.id).eq('date_label', 'today-conversation').single()
@@ -332,10 +292,8 @@ function ChatContent() {
       }
       setIsReady(true)
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Sync to store on every message update
   useEffect(() => {
     if (isReady && messages.length > 0) {
       setStoreMessages(messages)
@@ -343,22 +301,18 @@ function ChatContent() {
   }, [messages, isReady, setStoreMessages])
 
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
-    }
-  }, [messages, isStreaming, activeComponent])
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
+  }, [messages, activeComponent])
 
   const handleComponentResponse = (responseString: string) => {
     setActiveComponent(null)
     if (responseString) {
-      console.log(`6. [User Handled Widget]: "${responseString}"`)
       sendMessage({ text: responseString })
     }
   }
 
   type ComponentPayload = { component_type: string; component_data?: ComponentData }
 
-  /** Handle a component decision — auto-navigate for focus_block with known duration */
   const handleComponentDecision = (payload: ComponentPayload, messageId: string) => {
     switch (payload.component_type) {
       case 'focus_block': {
@@ -373,8 +327,6 @@ function ChatContent() {
         if (useUserStore.getState().isPro) return
         const dismissedUntil = localStorage.getItem('upgrade_dismissed_until')
         if (dismissedUntil && Date.now() < parseInt(dismissedUntil)) return
-
-        // Render inline, not as modal
         setComponentsHistory(prev => ({ ...prev, [messageId]: payload }))
         break
       }
@@ -387,7 +339,6 @@ function ChatContent() {
       default: {
         setActiveComponent(payload)
         setComponentsHistory(prev => ({ ...prev, [messageId]: payload }))
-        // Increment briefing step for choice cards in morning briefing
         if (payload.component_type === 'choice_card' && chatMode === 'morning_briefing') {
           setBriefingStep(s => s + 1)
         }
@@ -425,7 +376,7 @@ function ChatContent() {
         fontFamily: 'Outfit, sans-serif',
       }}>
         <StatusBar />
-        
+
         <div ref={scrollRef} style={{ flex: 1, padding: '18px 20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
           {showWrapBanner && messages.filter(m => m.role === 'user').length >= 3 && (
             <div style={{
@@ -436,7 +387,7 @@ function ChatContent() {
               <span onClick={() => router.push('/wrap')} style={{ fontSize: 13, fontWeight: 700, color: 'var(--tc)', cursor: 'pointer' }}>
                 Ready to close the day? →
               </span>
-              <button 
+              <button
                 onClick={() => {
                   setShowWrapBanner(false)
                   sessionStorage.setItem('wrap_banner_dismissed', '1')
@@ -461,15 +412,15 @@ function ChatContent() {
           {messages.map((m: UIMessage) => {
             const text = getMessageText(m)
             if (m.role === 'user') return <UserBubble key={m.id} text={text} />
-            
+
             const historyWidget = componentsHistory[m.id]
-            
+
             return (
               <div key={m.id} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {text && <SabiBubble text={text} />}
-                
+
                 {historyWidget && historyWidget.component_type === 'task_drop' && (
-                  <TaskCard 
+                  <TaskCard
                     taskText={historyWidget.component_data?.task_text || historyWidget.component_data?.title || 'Action Item'}
                     urgency={historyWidget.component_data?.task_urgency || 'medium'}
                     onAdd={() => handleComponentResponse(`Added: ${historyWidget.component_data?.task_text || historyWidget.component_data?.title}`)}
@@ -478,7 +429,7 @@ function ChatContent() {
                   />
                 )}
                 {historyWidget && historyWidget.component_type === 'reminder_confirm' && (
-                  <ReminderCard 
+                  <ReminderCard
                     action={historyWidget.component_data?.task_text || historyWidget.component_data?.title || 'Reminder'}
                     suggestedTime={historyWidget.component_data?.suggested_time || 'Later'}
                     personName={historyWidget.component_data?.person_name}
@@ -493,7 +444,7 @@ function ChatContent() {
                     if (hiddenUntil && parseInt(hiddenUntil, 10) > Date.now()) return null
                   }
                   return (
-                    <UpgradeCard 
+                    <UpgradeCard
                       featureHit={historyWidget.component_data?.upgrade_feature || 'use a Pro feature'}
                       currentUsage={historyWidget.component_data?.current_usage || 'Limit reached'}
                       onDismiss={() => handleComponentResponse('')}
@@ -518,13 +469,12 @@ function ChatContent() {
           {isStreaming && <TypingIndicator />}
         </div>
 
-        {/* Dynamic Modals */}
         <ModalSheet
           open={!!(activeComponent && isModalComponent(activeComponent.component_type))}
           counter={chatMode === 'morning_briefing' && activeComponent?.component_type === 'choice_card' ? `${briefingStep} of ${briefingTotal}` : undefined}
         >
           {activeComponent?.component_type === 'choice_card' && (
-            <SingleChoice 
+            <SingleChoice
               title={activeComponent.component_data?.title || 'Decision'}
               options={activeComponent.component_data?.options || ['Yes', 'No']}
               onSelect={handleComponentResponse}
@@ -547,10 +497,7 @@ function ChatContent() {
         </ModalSheet>
 
         <InputBar onSend={(text: string) => {
-          console.log(`0. [User Types]: ${text}`)
-          
           if (user?.id) {
-            console.log('0.5. [Firing Concurrent Component Engine]...')
             pendingComponentPromise.current = fetch('/api/component', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -559,7 +506,7 @@ function ChatContent() {
                 userId: user.id
               })
             }).then(res => res.json()).catch(err => {
-              console.error("Concurrent Component Engine Failed:", err)
+              console.error('Concurrent Component Engine Failed:', err)
               return null
             })
           }
@@ -568,12 +515,12 @@ function ChatContent() {
         }} disabled={isStreaming || !!activeComponent} placeholder={getPlaceholder()} />
         <TabBar />
 
-        <MorningBriefing 
-          open={showBriefing} 
-          steps={briefingSteps} 
-          userName={briefingUserName} 
-          streakCount={briefingStreak} 
-          onComplete={completeBriefing} 
+        <MorningBriefing
+          open={showBriefing}
+          steps={briefingSteps}
+          userName={briefingUserName}
+          streakCount={briefingStreak}
+          onComplete={completeBriefing}
         />
       </div>
     </PhoneFrame>
